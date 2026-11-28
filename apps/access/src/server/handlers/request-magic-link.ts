@@ -2,7 +2,7 @@ import type { AccessRuntime } from '../runtime.ts';
 import { assertSameOrigin } from '../origin-guard.ts';
 import { isLoginEmailShape } from '../../domain/email.ts';
 import { requestPilotMagicLink } from '../../domain/auth-service.ts';
-import { createPkceVerifier, serializePkceVerifierCookie } from '../pkce-cookie.ts';
+import { createPkceVerifier, readPkceVerifier, serializePkceVerifierCookie } from '../pkce-cookie.ts';
 
 export async function handleRequestMagicLink(request: Request, runtime: AccessRuntime): Promise<Response> {
   try {
@@ -26,7 +26,7 @@ export async function handleRequestMagicLink(request: Request, runtime: AccessRu
   }
 
   const redirectTo = `${runtime.config.origin.replace(/\/$/, '')}/auth/confirm`;
-  const codeVerifier = createPkceVerifier();
+  const codeVerifier = readPkceVerifier(request) ?? createPkceVerifier();
   const result = await requestPilotMagicLink({
     repo: runtime.identityRepository,
     provider: runtime.authProvider,

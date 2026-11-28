@@ -84,3 +84,7 @@ Stable operational identifiers such as organization ids, project refs, regions a
 ## Update rule
 
 Update this registry when a Supabase project is created, renamed, paused/restored, repurposed, transferred, or when its authentication model materially changes. Always distinguish direct observation from repository evidence and from unknown provider state.
+
+### R5 historical session policy (candidate, not applied)
+
+Before replaying the historical Magic Link transition on any other database, require an empty `access_sessions` table under a maintenance window with session writers stopped. If nonempty, stop and obtain a separate governed migration decision; do not delete or relabel historical sessions. The already-applied migration remains immutable. R5 does not replay it.

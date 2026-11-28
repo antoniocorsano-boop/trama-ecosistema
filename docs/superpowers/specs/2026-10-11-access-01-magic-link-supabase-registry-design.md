@@ -127,10 +127,10 @@ interface AuthProviderAdapter {
 }
 ```
 
-`MagicLinkCallbackInput` supports the provider callback forms actually accepted by Supabase:
+The public TRAMA Access callback accepts only the browser-bound PKCE form (R5 security boundary):
 
 - PKCE `code` -> `exchangeCodeForSession(code)`;
-- `token_hash + type` -> `verifyOtp({ token_hash, type })` when present.
+- `token_hash + type` is rejected before provider invocation; provider adapter compatibility does not authorize this public callback form.
 
 No numeric token entry remains in the TRAMA Access user flow.
 

@@ -83,7 +83,7 @@ export function createAccessRuntime(env: NodeJS.ProcessEnv = process.env, fetchI
 
   if (config.providerKind === 'supabase' && config.storeKind === 'supabase') {
     const live = requiredSupabaseConfig(env);
-    const rpcClient = createSupabaseServerClient({ url: live.url, secretKey: live.secretKey });
+    const rpcClient = createSupabaseServerClient({ url: live.url, secretKey: live.secretKey, fetchImpl });
     const identityRepository = new SupabaseIdentityRepository(rpcClient);
     const sessionStore = new SupabaseSessionStore(rpcClient);
     const rateLimiter = new SupabaseRateLimiter(rpcClient);

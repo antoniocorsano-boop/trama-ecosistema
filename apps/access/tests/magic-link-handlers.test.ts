@@ -105,12 +105,37 @@ test('valid PKCE callback uses the request verifier, clears it, issues local coo
   assert.match(setCookie, /Max-Age=0/i);
 });
 
-test('token-hash callback remains supported without accepting an arbitrary redirect target', async () => {
+test('token-hash callback fails closed even with a verifier cookie', async () => {
   const r = runtime(true);
-  const response = await handleMagicLinkCallback(new Request('https://access.example.test/auth/confirm?token_hash=hash&type=email&next=https%3A%2F%2Fevil.example'), r);
-  assert.equal(response.status, 303);
-  assert.equal(response.headers.get('location'), 'https://access.example.test/');
-  assert.match(response.headers.get('set-cookie') ?? '', /__Host-trama_access_session=/);
+  for (const headers of [{}, { Cookie: `${PKCE_COOKIE}=${'a'.repeat(43)}` }]) {
+    const response = await handleMagicLinkCallback(new Request('https://access.example.test/auth/confirm?token_hash=hash&type=email', { headers: headers as Record<string, string> }), r);
+    assert.equal(response.headers.get('location'), 'https://access.example.test/?auth=invalid');
+    assert.doesNotMatch(response.headers.get('set-cookie') ?? '', /__Host-trama_access_session=/);
+  }
+  assert.equal((r.authProvider as FakeAuthProvider).verifyCount, 0);
+});
+
+test('suppressed resend preserves the original verifier and neutral response', async () => {
+  const r = runtime();
+  const first = await handleRequestMagicLink(requestMagicLink('teacher@example.test'), r);
+  const pair = extractCookiePair(first.headers.get('set-cookie') ?? '', PKCE_COOKIE);
+  const provider = r.authProvider as FakeAuthProvider;
+  const original = provider.lastMagicLinkCodeVerifier;
+  r.rateLimiter.consume = async () => ({ allowed: false, remaining: 0, resetAt: r.now() });
+  const resend = requestMagicLink('teacher@example.test');
+  resend.headers.set('Cookie', pair);
+  const response = await handleRequestMagicLink(resend, r);
+  assert.deepEqual(await response.json(), { status: 'MAGIC_LINK_REQUESTED' });
+  assert.equal(extractCookiePair(response.headers.get('set-cookie') ?? '', PKCE_COOKIE), pair);
+  assert.equal(provider.requestCount, 1);
+  r.rateLimiter = new InMemoryRateLimiter();
+  const verify = provider.verifyEmailMagicLink.bind(provider);
+  provider.verifyEmailMagicLink = async input => {
+    assert.equal('codeVerifier' in input ? input.codeVerifier : null, original);
+    return verify(input);
+  };
+  const callback = await handleMagicLinkCallback(new Request('https://access.example.test/auth/confirm?code=valid-code', { headers: { Cookie: pair } }), r);
+  assert.equal(callback.headers.get('location'), 'https://access.example.test/');
 });
 
 test('malformed or duplicated callback material fails closed with no local session cookie', async () => {

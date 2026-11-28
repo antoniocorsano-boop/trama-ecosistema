@@ -140,11 +140,11 @@ export function validatePhase2Snapshot({ files, changedFiles = [] }) {
 
     if (/rate_limit_counters|access_rate_limit_consume/i.test(source)) {
       for (const scope of CANONICAL_RATE_SCOPES) {
-        if (!source.includes(scope)) errors.push(`${file}: live rate limiter migration must represent canonical scope ${scope}`);
+        if (!source.includes(`'${scope}'`)) errors.push(`${file}: live rate limiter migration must represent canonical scope ${scope}`);
       }
     }
 
-    const unsafeGrant = source.match(/grant\s+(?:select|insert|update|delete|all|usage)\b[^;]*\bto\s+(?:anon|authenticated)\b/i);
+    const unsafeGrant = [...source.matchAll(/grant\s+(?:select|insert|update|delete|all|usage)\b[^;]*?\bto\s+([^;]+)/gi)].some((match) => /(?:^|,)\s*"?(?:anon|authenticated)"?\s*(?=,|$|with\b)/i.test(match[1]));
     if (unsafeGrant) errors.push(`${file}: Access private store must not grant Data API access to anon/authenticated roles`);
   }
 

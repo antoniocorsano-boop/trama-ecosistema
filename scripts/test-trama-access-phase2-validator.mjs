@@ -79,4 +79,10 @@ expectViolation('live migration must not grant anon access', {
   'apps/access/supabase/migrations/20261011_access_live.sql': `${governedLiveMigration}\ngrant select on trama_access_private.rate_limit_counters to anon;`,
 }, [], /anon|grant/i);
 
+for (const scope of ['OTP_REQUEST', 'OTP_VERIFY']) {
+  expectViolation(`missing exact scope ${scope}`, {...safe, 'apps/access/supabase/migrations/20261011_access_live.sql': governedLiveMigration.replace(`'${scope}',`, '')}, [], new RegExp(scope));
+}
+for (const role of ['anon', 'authenticated']) {
+  expectViolation(`forbidden secondary grant recipient ${role}`, {...safe, 'apps/access/supabase/migrations/20261011_access_live.sql': `${governedLiveMigration}\ngrant select on trama_access_private.rate_limit_counters to service_role, ${role};`}, [], /grant/i);
+}
 console.log('PASS: ACCESS-01 Phase 2 validator adversarial cases');

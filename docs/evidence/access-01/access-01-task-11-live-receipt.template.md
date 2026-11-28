@@ -20,6 +20,7 @@ This template may be materialized only after the authorized Task 11 live qualifi
 ## Pre-mutation gates
 
 - Human authorization: `<PASS|FAIL>`
+- Fresh historical-session compatibility preflight (CR05): `<PASS|FAIL>`
 - Exact-head TRAMA Access: `<PASS|FAIL>`
 - Exact-head Governance: `<PASS|FAIL>`
 - Exact-head TRAMA Gateway: `<PASS|FAIL>`

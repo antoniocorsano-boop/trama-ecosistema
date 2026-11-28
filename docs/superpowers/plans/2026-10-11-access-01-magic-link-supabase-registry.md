@@ -79,7 +79,7 @@ Commit message: `docs(ops): add canonical Supabase project registry`.
 
 - [ ] **Step 1: Write RED provider tests**
 
-Add tests asserting: request calls `signInWithOtp` with exact email, `emailRedirectTo`, and `shouldCreateUser === false`; PKCE callback calls `exchangeCodeForSession(code)`; token-hash callback calls `verifyOtp({ token_hash, type })`; verified result is reduced to `{ issuer, subject, verifiedEmail }`; provider session/token objects are not returned; abort/provider errors fail with normalized provider errors.
+Add tests asserting: request calls `signInWithOtp` with exact email, `emailRedirectTo`, and `shouldCreateUser === false`; PKCE callback calls `exchangeCodeForSession(code)`; provider adapter token-hash compatibility calls `verifyOtp({ token_hash, type })`, but the public handler rejects that form before provider invocation; verified result is reduced to `{ issuer, subject, verifiedEmail }`; provider session/token objects are not returned; abort/provider errors fail with normalized provider errors.
 
 - [ ] **Step 2: Run targeted provider tests and capture RED**
 
@@ -134,7 +134,7 @@ Assert missing/invalid callback creates zero sessions; unknown issuer + subject 
 
 - [ ] **Step 3: Write RED handler tests**
 
-Replace numeric `otp` POST expectations with callback tests for PKCE `code` and token-hash forms. Assert no cookie on any denied/error path and one secure Access cookie only on `AUTHENTICATED`.
+Replace numeric `otp` POST expectations with callback tests for browser-bound PKCE `code` and rejection of token-hash forms. Assert no cookie on any denied/error path and one secure Access cookie only on `AUTHENTICATED`.
 
 - [ ] **Step 4: Run targeted RED suite**
 
@@ -266,6 +266,10 @@ Confirm PR #273 remains open/draft/unmerged and all required exact-head checks a
 Confirm project is `ACTIVE_HEALTHY`, project ref/region match the registry, `auth.users` and private pilot tables are in the expected pre-provision state, and no custom SMTP is required for the authorized Supabase organization email smoke.
 
 - [ ] **Step 3: Apply only the new forward migration**
+
+STOP: require explicit human authorization recorded as `Human authorization: PASS` in the receipt before any live mutation. Otherwise halt Steps 3–5.
+
+Before any migration, obtain a fresh count-only read-only receipt from the verified target database: count sessions where `auth_method IS DISTINCT FROM 'EMAIL_MAGIC_LINK'` in `trama_access_private.access_sessions`. For a fresh installation where the table does not yet exist, stop and establish the schema before collecting the count. Record only the integer as `incompatibleSessions` in a temporary JSON file. Run `node apps/access/scripts/check-session-migration-preflight.mjs <receipt-file>` from the repository root. STOP unless exit status is zero and output is PASS; repeat the check immediately before application under an operational freeze of session writes. Record the result in the pre-mutation receipt. Never delete or convert historical sessions automatically. This operational check does not replace database constraint enforcement.
 
 Use the normal Supabase migration path. Verify migration history and schema contract after application; do not rewrite prior migrations.
 

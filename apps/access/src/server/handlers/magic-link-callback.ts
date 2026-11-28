@@ -1,10 +1,9 @@
-import type { MagicLinkCallbackInput, MagicLinkEmailOtpType } from '../../ports/auth-provider.ts';
+import type { MagicLinkCallbackInput } from '../../ports/auth-provider.ts';
 import type { AccessRuntime } from '../runtime.ts';
 import { verifyPilotMagicLink } from '../../domain/auth-service.ts';
 import { serializeAccessSessionCookie } from '../session-cookie.ts';
 import { clearPkceVerifierCookie, readPkceVerifier } from '../pkce-cookie.ts';
 
-const EMAIL_LINK_TYPES = new Set<MagicLinkEmailOtpType>(['email', 'magiclink', 'signup', 'invite', 'recovery', 'email_change']);
 
 function configuredLocation(runtime: AccessRuntime, auth?: 'invalid' | 'denied' | 'unavailable'): string {
   const url = new URL('/', runtime.config.origin);
@@ -21,15 +20,6 @@ function callbackFromRequest(request: Request, url: URL): MagicLinkCallbackInput
   if (hasCodeForm) {
     const codeVerifier = readPkceVerifier(request);
     return codeVerifier ? { code: codes[0]!, codeVerifier } : null;
-  }
-
-  const hasTokenHashForm = codes.length === 0
-    && tokenHashes.length === 1
-    && tokenHashes[0]!.trim().length > 0
-    && types.length === 1
-    && EMAIL_LINK_TYPES.has(types[0] as MagicLinkEmailOtpType);
-  if (hasTokenHashForm) {
-    return { tokenHash: tokenHashes[0]!, type: types[0] as MagicLinkEmailOtpType };
   }
 
   return null;

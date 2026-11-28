@@ -73,3 +73,14 @@ test('live shared limiter derives sliding-window time from the database clock', 
   assert.match(section, /transaction_timestamp\s*\(\s*\)/i);
   assert.doesNotMatch(section, /\bp_now\b/i);
 });
+
+ test('R5 additive guard validates claims and rechecks entitlement after locking', () => {
+  const name = migrations().find(n => n.endsWith('_access_r5_integrity.sql'));
+  assert.ok(name);
+  const sql = readFileSync(path.join(migrationsDir, name), 'utf8');
+  assert.match(sql, /v_email !~ /);
+  assert.ok(sql.indexOf('where pilot_allowed is true') < sql.indexOf('insert into trama_access_private.pilot_provision_claim'));
+  assert.match(sql, /v_now := pg_catalog.clock_timestamp\(\)/);
+  assert.match(sql, /e.valid_from <= v_now/);
+  assert.match(sql, /e.valid_until > v_now/);
+});
