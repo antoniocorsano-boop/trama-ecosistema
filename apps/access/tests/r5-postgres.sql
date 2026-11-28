@@ -24,7 +24,7 @@ begin
   if exists(select 1 from trama_access_private.pilot_provision_claim) then raise exception 'conflicting claim persisted'; end if;
   if public.access_claim_pilot('pilot@example.invalid') is distinct from 'CLAIMED' then raise exception 'existing pilot recovery'; end if;
   perform public.access_provision_pilot('p','a','c','e','pilot@example.invalid','issuer','subject','institution',now()-interval '2 days');
-  update trama_access_private.application_entitlements set valid_until=now()-interval '1 day' where entitlement_id='e';
+  update trama_access_private.application_entitlements set valid_from=now()-interval '2 days', valid_until=now()-interval '1 day' where entitlement_id='e';
   begin
     perform public.access_provision_pilot('p','a','c','e','pilot@example.invalid','issuer','subject','institution',now()-interval '2 days');
     raise exception 'expired entitlement accepted';
