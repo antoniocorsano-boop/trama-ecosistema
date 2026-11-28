@@ -84,3 +84,11 @@ test('live shared limiter derives sliding-window time from the database clock', 
   assert.match(sql, /e.valid_from <= v_now/);
   assert.match(sql, /e.valid_until > v_now/);
 });
+
+test('R6 claim shape, database time and null-safe certification', () => {
+  const sql = readFileSync(path.join(migrationsDir, '20261128210000_access_r5_integrity.sql'), 'utf8');
+  assert.match(sql, /char_length\(v_email\) > 254/);
+  assert.match(sql, /\x27USE\x27, \x27ACTIVE\x27, pg_catalog.clock_timestamp\(\), null/);
+  const cert = readFileSync(path.join(migrationsDir, '../../tests/r5-postgres.sql'), 'utf8');
+  assert.equal((cert.match(/access_claim_pilot\([^\n]*?\) is distinct from/g) ?? []).length, 4);
+});

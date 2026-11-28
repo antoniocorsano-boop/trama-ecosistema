@@ -142,3 +142,11 @@ test('sanitized receipt excludes email, provider subject, OTP, secret and tokens
     identityAuthority: 'issuer+subject',
   });
 });
+
+test('invalid login email shapes never reserve the pilot', async () => {
+  for (const email of ['a@@example.test', 'a@localhost', 'a b@example.test', 'a'.repeat(255)+'@example.test']) {
+    const h = harness();
+    await assert.rejects(() => provisionTask11Pilot({...base, pilotEmails:[email]}, h.deps), /PILOT_SCOPE_INVALID/);
+    assert.deepEqual(h.order, []);
+  }
+});

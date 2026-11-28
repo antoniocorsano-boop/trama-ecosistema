@@ -1,3 +1,4 @@
+import { normalizeLoginEmail, isLoginEmailShape } from '../src/domain/email.ts';
 import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { createSupabaseServerClient } from '../src/infrastructure/supabase/supabase-client.ts';
@@ -40,8 +41,8 @@ export interface Task11ProvisioningReceipt {
 
 function normalizedPilotEmail(input: Task11ProvisioningInput): string {
   if (input.pilotEmails.length !== 1) throw new Error('PILOT_SCOPE_INVALID');
-  const email = input.pilotEmails[0]?.trim().toLowerCase();
-  if (!email || !/^[^@]+@[^@]+$/.test(email)) throw new Error('PILOT_SCOPE_INVALID');
+  const email = normalizeLoginEmail(input.pilotEmails[0] ?? '');
+  if (!isLoginEmailShape(email)) throw new Error('PILOT_SCOPE_INVALID');
   if (input.region !== 'eu-central-1' || input.plan !== 'free') throw new Error('TASK11_SCOPE_INVALID');
   if (!input.institutionRef.trim() || !input.providerIssuer.startsWith('https://')) throw new Error('TASK11_SCOPE_INVALID');
   return email;

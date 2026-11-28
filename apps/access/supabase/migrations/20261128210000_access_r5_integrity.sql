@@ -11,7 +11,7 @@ declare
   v_governed_email text;
   v_governed_count integer;
 begin
-  if v_email is null or v_email !~ '^[^@]+@[^@]+$' then
+  if v_email is null or v_email !~ '^[^[:space:]@]+@[^[:space:]@]+[.][^[:space:]@]+$' or pg_catalog.char_length(v_email) > 254 then
     raise exception 'invalid pilot claim contract';
   end if;
 
@@ -184,7 +184,7 @@ begin
     entitlement_key, status, valid_from, valid_until
   ) values (
     p_entitlement_id, p_principal_id, p_context_id, 'DOCENTE_OS',
-    'USE', 'ACTIVE', p_valid_from, null
+    'USE', 'ACTIVE', pg_catalog.clock_timestamp(), null
   );
 end
 $$;
