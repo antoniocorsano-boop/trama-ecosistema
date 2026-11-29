@@ -20,7 +20,7 @@ function report(d: IntakeDiagnostic){
 export async function fetchIntake(url:string,phase:Phase,timeout:number,headers?:HeadersInit,maxBytes?:number):Promise<Uint8Array>{
  for(let attempt=1;attempt<=2;attempt++){
   let response:Response;
-  try{response=await fetch(url,{headers,cache:"no-store",signal:AbortSignal.timeout(timeout)});}
+  try{response=await fetch(url,{headers,redirect:new Headers(headers).has("authorization")?"error":"follow",cache:"no-store",signal:AbortSignal.timeout(timeout)});}
   catch{
    const d:IntakeDiagnostic={phase,category:"NETWORK",upstreamStatus:null,attempt,remaining:null,retryAfterSeconds:null};
    report(d);if(attempt===2)throw new IntakeTransportError(d);

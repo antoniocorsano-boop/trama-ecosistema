@@ -25,6 +25,8 @@ jobs:
         working-directory: products/studio-atlas
         run: npm install --no-audit --no-fund
       - name: Qualify real public GitHub API and original resource integrity
+        env:
+          STUDIO_ATLAS_GITHUB_TOKEN: ${{ github.token }}
         working-directory: products/studio-atlas
         run: |
           set -o pipefail

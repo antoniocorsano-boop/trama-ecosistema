@@ -28,7 +28,9 @@ type Pull = { state: string; head: { sha: string; repo: { full_name: string } } 
 type StoredFile = { path: string; type: string; format: string; sha256: string; base64: string; pixelWidth?:number; pixelHeight?:number };
 
 async function readJson<T>(url: string,phase:"PR_METADATA"|"PR_FILES"): Promise<T> {
-  const bytes = await fetchIntake(url,phase,12000,HEADERS);
+  const token = process.env.STUDIO_ATLAS_GITHUB_TOKEN?.trim();
+  const headers = token ? { ...HEADERS, Authorization: `Bearer ${token}` } : HEADERS;
+  const bytes = await fetchIntake(url,phase,12000,headers);
   return JSON.parse(new TextDecoder().decode(bytes)) as T;
 }
 
