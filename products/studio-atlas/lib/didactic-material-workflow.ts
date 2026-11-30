@@ -3,18 +3,18 @@ import {sourceForIdea} from "./didactic-content-candidates";
 import {planDidacticProduction} from "./didactic-production";
 import {authoredSource,importAuthoredSource,generateAuthoredPackage,AUTHORED_STEM} from "./education-diagram";
 import {loadLabPackage} from "./simulation-lab-package";
-import {bindMaterial,makeGearSheet,type MaterialBinding} from "./didactic-materials";
+import {bindMaterial,makeStudentSheet,type MaterialBinding} from "./didactic-materials";
 import type {MaterialContext,ArchivedMaterial} from "./didactic-material-archive";
 
 export type WorkflowContext = {draft:Draft;project:MaterialContext["project"]};
 export type MaterialPorts={diagram:(source:ReturnType<typeof authoredSource>,signal?:AbortSignal)=>Promise<Record<string,string>>;gear:(signal?:AbortSignal)=>Promise<unknown>};
 const ports:MaterialPorts={diagram:generateAuthoredPackage,gear:async signal=>(await loadLabPackage("gear-ec07b",signal)).package};
-export function isGearWorkflow(context:MaterialContext):context is WorkflowContext{
- return !!context.draft&&sourceForIdea(context.project.idea,context.draft.config.durationMinutes,context.draft.config.differentiationMode)?.id==="pack-gear";
+export function isSupportedMaterialWorkflow(context:MaterialContext):context is WorkflowContext{
+ return !!context.draft&&["pack-gear","pack-agri"].includes(sourceForIdea(context.project.idea,context.draft.config.durationMinutes,context.draft.config.differentiationMode)?.id??"");
 }
 export function contextKey(context:MaterialContext){return JSON.stringify([context.project.projectId,context.project.revision,context.project.idea,context.draft?canonicalDraft(context.draft):null]);}
 export function currentMaterialRequests(context:MaterialContext){
- if(!isGearWorkflow(context))return [];
+ if(!isSupportedMaterialWorkflow(context))return [];
  const source=sourceForIdea(context.project.idea,context.draft.config.durationMinutes,context.draft.config.differentiationMode);
  const plan=planDidacticProduction(context.draft,context.project,source);
  return plan.status==="READY"?plan.requests:[];
@@ -34,7 +34,7 @@ export async function prepareDidacticMaterial(expected:WorkflowContext,resourceI
   if(!seed)throw Error("MATERIAL_DIAGRAM_MISMATCH");
   payload={files:await adapter.diagram(importAuthoredSource(authoredSource(seed.title,seed.description,seed.nodes,seed.edges,seed.activity,seed.transmission)),signal)};
  }else if(request.target==="GEAR")payload=await adapter.gear(signal);
- else if(request.kind==="STUDENT_SHEET")payload=await makeGearSheet(context.draft,context.project,resourceId);
+ else if(request.kind==="STUDENT_SHEET")payload=await makeStudentSheet(context.draft,context.project,resourceId);
  else throw Error("MATERIAL_UNSUPPORTED");
  guard();const binding=await bindMaterial(context.draft,context.project,resourceId,payload);guard();return binding;
 }

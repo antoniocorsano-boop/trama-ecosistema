@@ -1,0 +1,15 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {composeDidacticDraft} from "./didactic-draft";
+import {sourceForIdea,defaultDidacticConfig} from "./didactic-content-candidates";
+import {prepareDidacticMaterial,currentMaterialRequests,materialFiles,isolatedPreview} from "./didactic-material-workflow";
+import {inspectMaterial,bindMaterial} from "./didactic-materials";
+import {POST} from "../app/api/education-diagram/route";
+import {generateAuthoredPackage} from "./education-diagram";
+const idea="Agricoltura come sistema tecnologico";
+const project={projectId:"eco02-materials",revision:1,idea,grammar:"INQUIRY_EVIDENCE"};
+const make=()=>({project,draft:composeDidacticDraft({project,config:defaultDidacticConfig(idea),pack:sourceForIdea(idea),draftId:"eco02-materials-draft"})});
+const ports={diagram:(source:Parameters<typeof generateAuthoredPackage>[0],signal?:AbortSignal)=>generateAuthoredPackage(source,signal,async(input,init)=>POST(new Request(new URL(String(input),"http://localhost"),init))),gear:async()=>{throw Error("UNEXPECTED_GEAR");}};
+test("ECO02 exposes two material requests",()=>{const c=make();assert.deepEqual(currentMaterialRequests(c).map(r=>r.id),["r1","r2"]);});
+test("ECO02 produces separated sheet and guide, with verified receipt",async()=>{const c=make();const row=await prepareDidacticMaterial(c,"r1",()=>c,undefined,ports);const [sheet,guide]=materialFiles(row);assert.match(sheet.body,/Filare A/);assert.match(sheet.body,/Filare B/);assert.doesNotMatch(sheet.body,/Ingranaggi|Criteri e riscontri/);assert.match(guide.body,/Criteri e riscontri/);assert.match(guide.body,/200 mL/);assert.equal(isolatedPreview(sheet).sandbox,"");assert.equal(await inspectMaterial(row,c.draft,c.project),"CURRENT");assert.equal(row.studentAuthorized,false);assert.equal(row.publicationAuthorized,false);const payload=structuredClone(row.payload) as {files:Record<string,string>};payload.files[sheet.name]+="changed";await assert.rejects(bindMaterial(c.draft,c.project,"r1",payload),/MATERIAL_SHEET_MISMATCH/);});
+test("ECO02 produces real diagram via existing Python route and refuses stale revision",async()=>{const c=make();const row=await prepareDidacticMaterial(c,"r2",()=>c,undefined,ports);assert.equal(await inspectMaterial(row,c.draft,c.project),"CURRENT");const files=materialFiles(row);assert.match(files[0].body,/Rete di irrigazione/);assert.match(files[1].body,/Filare A/);assert.equal(row.publicationAuthorized,false);assert.equal(await inspectMaterial(row,c.draft,{...c.project,revision:2}),"OBSOLETE");await assert.rejects(prepareDidacticMaterial(c,"r2",()=>({...c,project:{...c.project,revision:2}}),undefined,ports),/MATERIAL_REVISION_CONFLICT/);});

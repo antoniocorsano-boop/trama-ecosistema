@@ -12,7 +12,7 @@ const norm=(s:string)=>s.normalize("NFKC").trim().toLocaleLowerCase("it");
 export const MATERIAL_CHOICES:ReadonlyArray<{id:ResourceKind;label:string}>=[{id:"STUDENT_SHEET",label:"Scheda di lavoro"},{id:"DIAGRAM",label:"Diagramma"},{id:"SIMULATION",label:"Simulatore"}];
 export function sourceForIdea(idea:string,duration=60,support="COMMON_WITH_SUPPORT"):ContentPack|undefined{
  const normalized=norm(idea);
- const source=normalized===norm(AGRICULTURE_IDEA)||normalized===norm(agriculture.topic)?agriculture:normalized===norm(energy.topic)?energy:normalized===norm(GEAR_CANDIDATE.topic)||normalized==="trasmissione a ingranaggi"?GEAR_CANDIDATE:undefined;
+ const source=normalized===norm(AGRICULTURE_IDEA)||normalized===norm(agriculture.topic)||normalized==="agricoltura come sistema tecnologico"?agriculture:normalized===norm(energy.topic)?energy:normalized===norm(GEAR_CANDIDATE.topic)||normalized==="trasmissione a ingranaggi"?GEAR_CANDIDATE:undefined;
  return source?adaptContentCandidate({...structuredClone(source),topic:idea.trim()},duration,support):undefined;
 }
 export function defaultDidacticConfig(idea:string):Config{

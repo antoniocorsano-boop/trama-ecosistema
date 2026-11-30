@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
-import {contextKey,isGearWorkflow,isolatedPreview,materialFiles,prepareDidacticMaterial,verifyInteractivePreview,workflowState,type MaterialFile} from "../lib/didactic-material-workflow";
+import {contextKey,isSupportedMaterialWorkflow,isolatedPreview,materialFiles,prepareDidacticMaterial,verifyInteractivePreview,workflowState,type MaterialFile} from "../lib/didactic-material-workflow";
 import {readMaterialArchive,saveMaterialBinding,type ArchivedMaterial,type MaterialContext} from "../lib/didactic-material-archive";
 import {inspectMaterial} from "../lib/didactic-materials";
 import {isWorkModeStorageKey} from "../lib/authoring-catalog";
@@ -46,7 +46,7 @@ export function DidacticMaterialWorkflow({context,getCurrent,historyOnly=false}:
  const rows=ready?view.rows:[];
  const requests=workflowState(context,rows);
  async function prepare(resourceId:string){
-  if(operation.current||!ready||!isGearWorkflow(context))return;
+  if(operation.current||!ready||!isSupportedMaterialWorkflow(context))return;
   const controller=new AbortController();operation.current=controller;setWorking(resourceId);setError("");setNotice("");setSelected(null);
   try{
    const binding=await prepareDidacticMaterial(context,resourceId,()=>current.current(),controller.signal);

@@ -32,10 +32,10 @@ function request(draft:Draft,project:MaterialProject,resourceId:string){
  const source=sourceForIdea(project.idea,draft.config.durationMinutes,draft.config.differentiationMode);
  const plan=planDidacticProduction(draft,project,source);
  const res=plan.requests.find(r=>r.id===resourceId);
- // The first complete vertical is intentionally limited to the gear candidate.
- if(plan.status!=="READY"||source?.id!=="pack-gear"||!res||res.blocked||!draft.steps.length)throw Error("MATERIAL_REQUEST_NOT_CURRENT");
+ // Closed, explicitly supported teaching candidates only.
+ if(plan.status!=="READY"||!(source&&["pack-gear","pack-agri"].includes(source.id))||!res||res.blocked||!draft.steps.length)throw Error("MATERIAL_REQUEST_NOT_CURRENT");
  const kind:MaterialKind=res.target==="DIAGRAM"?"DIAGRAM":res.target==="GEAR"?"SIMULATION":res.kind==="STUDENT_SHEET"?"STUDENT_SHEET":(()=>{throw Error("MATERIAL_UNSUPPORTED");})();
- return {snapshot,kind,plan,res};
+ return {snapshot,kind,plan,res,sourceId:source!.id};
 }
 function escaped(text:string){return text.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]!));}
 const e=escaped;
@@ -45,7 +45,7 @@ function page(title:string,body:string){return `<!doctype html><html lang="it"><
 const LEGACY_SHEET="studio-atlas.didactic-sheet-receipt/v0.1";
 const SIGNED_SHEET="studio-atlas.didactic-sheet-receipt/v0.2";
 export async function makeGearSheet(draft:Draft,project:MaterialProject,resourceId:string,schema:typeof LEGACY_SHEET|typeof SIGNED_SHEET=SIGNED_SHEET):Promise<{files:Files}>{
- const req=request(draft,project,resourceId);if(req.kind!=="STUDENT_SHEET")throw Error("MATERIAL_KIND_MISMATCH");
+ const req=request(draft,project,resourceId);if(req.kind!=="STUDENT_SHEET"||req.sourceId!=="pack-gear")throw Error("MATERIAL_KIND_MISMATCH");
  const context=`<small>Studio Atlas · Bozza per revisione docente · Tecnologia, classe ${e(draft.config.grade)} · ${draft.config.durationMinutes} minuti</small>`;
  // Only instructions and questions, not teaching explanations, criteria or feedback.
  const signed=schema===SIGNED_SHEET;
@@ -58,6 +58,18 @@ export async function makeGearSheet(draft:Draft,project:MaterialProject,resource
  const table=`<table><caption>Tabella delle previsioni</caption><thead><tr><th scope="col">Denti motrice</th><th scope="col">Denti condotta</th><th scope="col">Versi</th><th scope="col">Rapporto</th></tr></thead><tbody>${pairs.map(([a,b])=>`<tr><td>${a}</td><td>${b}</td><td></td><td></td></tr>`).join("")}</tbody></table>`;
  const student=page("Ingranaggi — scheda di lavoro",`${context}<h1>Ingranaggi: prevedi e confronta</h1><section><h2>Situazione iniziale</h2><p>Due ruote dentate esterne sono in presa. ${initial} Prima di aprire il laboratorio, formula una previsione. Considera un modello ideale.${instructions}</p></section><h2>Obiettivi</h2><ul>${draft.outcomes.map(o=>`<li>${e(o.text)}</li>`).join("")}</ul><h2>Attività</h2>${draft.steps.map(s=>`<section><h3>${e(s.title)}</h3><p>${e(s.instruction)}</p>${s.id==="s3"?table:""}<div class="answer"></div></section>`).join("")}<h2>Quesito finale</h2>${draft.assessmentItems.map(a=>`<section><p>${e(a.instruction)}</p><div class="answer"></div></section>`).join("")}`);
  const guide=page("Ingranaggi — guida docente",`${context}<h1>Guida riservata al docente</h1><p>Proposta non approvata. Verificare contenuti, adeguatezza e riferimenti prima dell’uso.</p>${convention}${draft.steps.map(s=>`<section><h2>${e(s.title)} · ${s.minutes} min</h2><p>${e(s.content)}</p><p><strong>Consegna:</strong> ${e(s.instruction)}</p></section>`).join("")}<h2>Criteri e riscontri</h2>${draft.assessmentItems.map(a=>`<section><p>${e(a.instruction)}</p><p><strong>Criterio:</strong> ${e(a.criterion)}</p><p><strong>Riscontro:</strong> ${e(a.feedback)}</p></section>`).join("")}`);
+ const files:Files={"scheda-studente.html":student,"guida-docente.html":guide};
+ const receipt={schema,status:"TEACHER_REVIEW_REQUIRED",costClass:"FREE_ONLY",studentAuthorized:false,publicationAuthorized:false,draftSha256:await hash(req.snapshot),resourceId,files:Object.fromEntries(await Promise.all(Object.entries(files).map(async([name,body])=>[name,await hash(body)])))};
+ return {files:{...files,"sheet-receipt.json":canonical(receipt)}};
+}
+export async function makeStudentSheet(draft:Draft,project:MaterialProject,resourceId:string,schema:typeof LEGACY_SHEET|typeof SIGNED_SHEET=SIGNED_SHEET):Promise<{files:Files}>{
+ const req=request(draft,project,resourceId);
+ if(req.sourceId==="pack-gear")return makeGearSheet(draft,project,resourceId,schema);
+ if(req.kind!=="STUDENT_SHEET"||req.sourceId!=="pack-agri"||schema!==SIGNED_SHEET)throw Error("MATERIAL_KIND_MISMATCH");
+ const context=`<small>Studio Atlas · Bozza per revisione docente · Tecnologia, classe ${e(draft.config.grade)} · ${draft.config.durationMinutes} minuti</small>`;
+ const table=`<table><caption>Misure di esempio: stesso tempo di irrigazione</caption><thead><tr><th scope="col">Filare</th><th scope="col">Volume (mL)</th><th scope="col">Osservazioni</th></tr></thead><tbody><tr><td>Filare A</td><td>200</td><td></td></tr><tr><td>Filare B</td><td>50</td><td></td></tr></tbody></table>`;
+ const student=page("Agricoltura — scheda di lavoro",`${context}<h1>${e(project.idea)}</h1><section><h2>Situazione iniziale</h2><p>Due filari ricevono acqua per lo stesso tempo. Confronta i dati sintetici e proponi una verifica.</p></section><h2>Obiettivi</h2><ul>${draft.outcomes.map(o=>`<li>${e(o.text)}</li>`).join("")}</ul><h2>Attività</h2>${draft.steps.map(s=>`<section><h3>${e(s.title)}</h3><p>${e(s.instruction)}</p>${s.id==="s3"?table:""}<div class="answer"></div></section>`).join("")}<h2>Quesito finale</h2>${draft.assessmentItems.map(a=>`<section><p>${e(a.instruction)}</p><div class="answer"></div></section>`).join("")}`);
+ const guide=page("Agricoltura — guida docente",`${context}<h1>Guida riservata al docente</h1><p>Proposta non approvata. I dati sono sintetici, non misure reali. Una differenza di volume non dimostra da sola la causa.</p>${draft.steps.map(s=>`<section><h2>${e(s.title)} · ${s.minutes} min</h2><p>${e(s.content)}</p><p><strong>Consegna:</strong> ${e(s.instruction)}</p></section>`).join("")}<h2>Criteri e riscontri</h2>${draft.assessmentItems.map(a=>`<section><p>${e(a.instruction)}</p><p><strong>Criterio:</strong> ${e(a.criterion)}</p><p><strong>Riscontro:</strong> ${e(a.feedback)}</p></section>`).join("")}`);
  const files:Files={"scheda-studente.html":student,"guida-docente.html":guide};
  const receipt={schema,status:"TEACHER_REVIEW_REQUIRED",costClass:"FREE_ONLY",studentAuthorized:false,publicationAuthorized:false,draftSha256:await hash(req.snapshot),resourceId,files:Object.fromEntries(await Promise.all(Object.entries(files).map(async([name,body])=>[name,await hash(body)])))};
  return {files:{...files,"sheet-receipt.json":canonical(receipt)}};
@@ -83,7 +95,7 @@ async function verifyPayload(draft:Draft,project:MaterialProject,resourceId:stri
  if(typeof files["sheet-receipt.json"]!=="string")throw Error("MATERIAL_SHEET_MISMATCH");
  const schema=asRecord(JSON.parse(files["sheet-receipt.json"])).schema;
  if(schema!==LEGACY_SHEET&&schema!==SIGNED_SHEET)throw Error("MATERIAL_SHEET_MISMATCH");
- const expected=await makeGearSheet(draft,project,resourceId,schema);
+ const expected=await makeStudentSheet(draft,project,resourceId,schema);
  if(canonical(raw)!==canonical(expected))throw Error("MATERIAL_SHEET_MISMATCH");
  return {kind:req.kind,payload:expected,receipt:expected.files["sheet-receipt.json"],snapshot:req.snapshot};
 }

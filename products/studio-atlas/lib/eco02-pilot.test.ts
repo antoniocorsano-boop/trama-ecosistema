@@ -1,0 +1,13 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {sourceForIdea,defaultDidacticConfig} from "./didactic-content-candidates";
+import {composeDidacticDraft,canonicalDraft,validateDidacticDraft} from "./didactic-draft";
+import {readDidacticDraft,saveDidacticDraft} from "./didactic-draft-local";
+import {planDidacticProduction} from "./didactic-production";
+import {DURATION_CHOICES,SUPPORT_CHOICES} from "./didactic-content-variants";
+const idea="Agricoltura come sistema tecnologico";
+const project={projectId:"eco02-p1-demo",revision:1,idea,grammar:"INQUIRY_EVIDENCE"};
+const make=(duration=60,support="COMMON_WITH_SUPPORT")=>composeDidacticDraft({project,config:{...defaultDidacticConfig(idea),durationMinutes:duration,differentiationMode:support},pack:sourceForIdea(idea,duration,support),draftId:"eco02-draft"});
+test("ECO-02 P1: exact title activates the existing agriculture source",()=>{const p=sourceForIdea(idea);assert.equal(p?.id,"pack-agri");assert.equal(p?.topic,idea);assert.equal(defaultDidacticConfig(idea).grade,"seconda");assert.equal(sourceForIdea("  AGRICOLTURA COME SISTEMA TECNOLOGICO  ")?.id,"pack-agri");assert.equal(sourceForIdea(idea+" industriale"),undefined);});
+test("ECO-02 P1: variants compose without elevating authority",()=>{for(const duration of DURATION_CHOICES)for(const mode of SUPPORT_CHOICES){const d=make(duration,mode.id);assert.deepEqual(validateDidacticDraft(d),[]);assert.equal(d.steps.length,5);assert.equal(d.steps.reduce((n,s)=>n+s.minutes,0),duration);assert.equal(d.curricolo.status,"UNBOUND");assert.equal(d.governance.publicationAuthorized,false);assert.equal(d.governance.studentAuthorized,false);assert.equal(d.review.status,"REVIEW_REQUIRED");assert.equal(d.resources.length,2);}});
+test("ECO-02 P1: local save, reload, canonical export and existing production plan",()=>{const d=make();const map=new Map<string,string>();const storage={getItem:(k:string)=>map.get(k)??null,setItem:(k:string,v:string)=>{map.set(k,v);}};saveDidacticDraft(storage,d,project,null);const loaded=readDidacticDraft(storage,project.projectId)!;assert.equal(canonicalDraft(loaded),canonicalDraft(d));const plan=planDidacticProduction(loaded,project,sourceForIdea(idea));assert.equal(plan.status,"READY");assert.deepEqual(plan.requests.map(r=>r.target),["MANUAL","DIAGRAM"]);assert.equal(plan.diagram?.title,"Rete di irrigazione");assert.equal(planDidacticProduction(loaded,{...project,revision:2},sourceForIdea(idea)).status,"STALE");});
