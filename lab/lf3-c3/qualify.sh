@@ -7,6 +7,7 @@ KCPID= APPPID=; PG_STARTED=0
 PGROOT=$(find /usr/lib/postgresql -maxdepth 2 -type d -name bin | sort -V | tail -1)
 [[ -x "$PGROOT/initdb" && -x "$PGROOT/pg_ctl" ]]
 export PGPORT=55483 PGHOST="$D/pgsocket"
+export LF3C5_PGROOT="$PGROOT"
 PGROLE=lf3c_runtime; RUNNER_NAME=$(id -un); RUNNER_GROUP=$(id -gn)
 [[ "$RUNNER_NAME" =~ ^[a-zA-Z0-9_-]+$ ]]
 pg(){ sudo -u postgres env PGHOST="$PGHOST" PGPORT="$PGPORT" "$PGROOT/$@"; }
@@ -19,11 +20,11 @@ cleanup(){
 }
 trap cleanup EXIT
 # Verify exact Access source subtree, not a reconstruction from mutable refs.
-echo 'b53af752711d4d6c192979b50630d2d5051cde4e3f0f30cb501b7d6c5b2f4f97  lab/lf3-c3/access-c2.tar.gz' | sha256sum -c | tee "$E/source-integrity.log"
-mkdir "$D/source"; tar -xzf lab/lf3-c3/access-c2.tar.gz -C "$D/source"
+echo '40912c9127097de36d8b9d852aa01ae05ec51ea77511f21708d3741a3fb799ac  lab/lf3-c3/access-c4.tar.gz' | sha256sum -c | tee "$E/source-integrity.log"
+mkdir "$D/source"; tar -xzf lab/lf3-c3/access-c4.tar.gz -C "$D/source"
 git -C "$D/source" init -q; git -C "$D/source" add -f apps/access
 TREE=$(git -C "$D/source" write-tree); SUB=$(git -C "$D/source" rev-parse "$TREE:apps/access")
-[[ "$SUB" == f96eae41954b83a0af3bab176ff08a53cbd19c27 ]];echo "Access subtree $SUB PASS; local candidate 835cebf44691d8b327e72c43110619a15adc06bc" | tee -a "$E/source-integrity.log"
+[[ "$SUB" == 1879d52a21a08cd67d2829cf97aded114c91b22c ]];echo "Access subtree $SUB PASS; local candidate af21a29e16d2d2ad25c7063715ddc7d334f82c88" | tee -a "$E/source-integrity.log"
 APP="$D/source/apps/access"; cd "$APP"
 npm ci --no-audit --no-fund > "$E/npm-install.log" 2>&1
 NEXT_TELEMETRY_DISABLED=1 npm run build > "$E/build.log" 2>&1
