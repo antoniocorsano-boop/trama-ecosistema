@@ -1,4 +1,4 @@
-name: LF3 Keycloak official release recovery
+name: LF3 OIDC client dependency recovery
 on:
   push:
     branches: ['lab/access-postgres-recovery-01']
@@ -8,21 +8,32 @@ jobs:
   recovery:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      npm_config_audit: 'false'
+      npm_config_fund: 'false'
     steps:
-      - name: Recover immutable official distribution
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Recover pinned OIDC client
         run: |
           set -euxo pipefail
-          mkdir -p recovery
-          cd recovery
-          curl --fail --location --retry 2 --max-time 240 -o keycloak-26.8.2.tar.gz https://github.com/keycloak/keycloak/releases/download/26.8.2/keycloak-26.8.2.tar.gz
-          echo 'dd124787283918bc597628887168333465ee2a811a389e0003569e52be7e487f  keycloak-26.8.2.tar.gz' > SHA256SUMS
+          mkdir -p recovery/client recovery/npm-cache
+          printf '%s\n' '{"name":"access-oidc-recovery","version":"1.0.0","private":true,"type":"module","dependencies":{"openid-client":"6.9.1"}}' > recovery/client/package.json
+          cd recovery/client
+          npm install --ignore-scripts --no-audit --no-fund --cache ../npm-cache
+          npm ci --offline --ignore-scripts --no-audit --no-fund --cache ../npm-cache
+          node --input-type=module -e "import * as c from 'openid-client'; if(typeof c.authorizationCodeGrant!=='function'||typeof c.discovery!=='function'||typeof c.enableNonRepudiationChecks!=='function')process.exit(1); console.log('OIDC client API PASS')"
+          npm ls --all --json > ../dependency-tree.json
+          rm -rf node_modules ../npm-cache/_logs
+          cd ..
+          node -v > node-version.txt
+          npm -v > npm-version.txt
+          find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
           sha256sum -c SHA256SUMS
-          tar -tzf keycloak-26.8.2.tar.gz > distribution-files.txt
-          grep -x 'keycloak-26.8.2/bin/kc.sh' distribution-files.txt
-          printf '%s\n' 'Official upstream release 26.8.2, 2026-11-05; release asset SHA-256 verified against GitHub release metadata. No TRAMA source or data.' > README.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ACCESS-LF3-KEYCLOAK-RECOVERY-01
+          name: ACCESS-LF3-OIDC-CLIENT-RECOVERY-01
           path: recovery/
           retention-days: 1
           if-no-files-found: error
