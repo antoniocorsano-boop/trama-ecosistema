@@ -69,7 +69,7 @@ test('rotating email addresses cannot exceed the shared Magic Link request-work 
   const now = new Date('2026-10-11T10:00:00Z');
 
   const results = [];
-  for (let index = 0; index < 21; index += 1) {
+  for (let index = 0; index < 100; index += 1) {
     results.push(await requestPilotMagicLink({
       repo,
       provider,
@@ -82,10 +82,12 @@ test('rotating email addresses cannot exceed the shared Magic Link request-work 
     }));
   }
 
+  assert.equal(rateLimiter.entries.filter(entry => entry.scope === 'OTP_REQUEST').length, 20, 'global rejection must prevent new per-address events');
+  assert.equal(rateLimiter.entries.filter(entry => entry.scope === 'OTP_REQUEST_GLOBAL').length, 20, 'global budget must remain bounded');
   assert.equal(availabilityCount, 20, 'provider request work must have a global cap across rotating email keys');
   assert.equal(
     results.filter((result) => result.status === 'MAGIC_LINK_REQUESTED').length,
-    21,
+    100,
     'request throttling must preserve the neutral public request result',
   );
 });

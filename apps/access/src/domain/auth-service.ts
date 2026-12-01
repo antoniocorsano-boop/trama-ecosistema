@@ -163,14 +163,16 @@ export async function requestPilotMagicLink(input: {
   const email = normalizeLoginEmail(input.email);
   const now = input.now ?? new Date();
   if (input.rateLimiter) {
-    const rate = await input.rateLimiter.consume({ scope: 'OTP_REQUEST', keyDigest: digestRateLimitKey(email), now });
-    if (!rate.allowed) return { status: 'MAGIC_LINK_REQUESTED' };
+    // Reserve the shared admission budget before recording any per-address event.
+    // Rejected per-address attempts also spend a global slot; the public result stays neutral.
     const globalRate = await input.rateLimiter.consume({
       scope: 'OTP_REQUEST_GLOBAL',
       keyDigest: GLOBAL_PROVIDER_REQUEST_KEY_DIGEST,
       now,
     });
     if (!globalRate.allowed) return { status: 'MAGIC_LINK_REQUESTED' };
+    const rate = await input.rateLimiter.consume({ scope: 'OTP_REQUEST', keyDigest: digestRateLimitKey(email), now });
+    if (!rate.allowed) return { status: 'MAGIC_LINK_REQUESTED' };
   }
 
   const timing = input.timing ?? DEFAULT_OTP_REQUEST_TIMING;

@@ -34,6 +34,7 @@ jobs:
             sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d access_r5_ci < "$migration"
           done
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d access_r5_ci < apps/access/tests/r5-postgres.sql
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d access_r5_ci < apps/access/tests/r7-postgres.sql
       - name: Install Access dependencies
         working-directory: apps/access
         run: npm ci --no-audit --no-fund
