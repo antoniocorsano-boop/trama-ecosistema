@@ -27,3 +27,10 @@ test('wrong state, duplicate code, and foreign callback fail before token reques
 test('discovery rejects other origin, absent PKCE support and issuer mismatch',async()=>{
   for(const metadata of [{token_endpoint:'https://wrong.example.test/token'},{code_challenge_methods_supported:['plain']},{issuer:'https://wrong.example.test'}]) await assert.rejects(createOidcClient(cfg,provider({metadata}).fetchImpl));
 });
+
+ test('canonical issuer contract excludes origin without slash and preserves exact issuer spelling',()=>{
+ const base='https://identity.example.test';
+ assert.throws(()=>loadOidcConfig({ACCESS_OIDC_ISSUER:base,ACCESS_OIDC_CLIENT_ID:clientId},origin));
+ assert.equal(loadOidcConfig({ACCESS_OIDC_ISSUER:base+'/',ACCESS_OIDC_CLIENT_ID:clientId},origin).issuer,base+'/');
+ assert.equal(loadOidcConfig({ACCESS_OIDC_ISSUER:issuer,ACCESS_OIDC_CLIENT_ID:clientId},origin).issuer,issuer);
+});

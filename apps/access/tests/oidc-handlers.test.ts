@@ -56,3 +56,28 @@ test('rejects pre-policy eight-hour OIDC record and fails closed at expiry durin
  f.runtime.identityRepository.listEntitlements=async(...args)=>{const entries=await list(...args);clock=new Date(+record.createdAt+600_000);return entries;};
  assert.equal((await launch()).status,401);
 });
+
+
+test('OIDC discovery failure at callback is unavailable, consumes transaction and never issues a session',async()=>{
+ const f=fixture(),cookie=pair(await start(f.runtime),'__Host-trama_access_oidc');
+ const oidc=f.runtime.oidc!;
+ const getClient=oidc.getClient;
+ let attempts=0;
+ oidc.getClient=async()=>{attempts++;throw new Error('synthetic discovery outage');};
+ const response=await cb(f.runtime,cookie);
+ assert.equal(response.headers.get('location'),origin+'/?auth=unavailable');
+ assert.equal(f.store.records.length,0);assert.equal(f.completeCalls,0);
+ assert.doesNotMatch(response.headers.get('set-cookie')??'',/__Host-trama_access_session/);
+ assert.match(response.headers.get('set-cookie')??'',/__Host-trama_access_oidc=; Path=\/; Max-Age=0/);
+ assert.equal(attempts,1);
+ oidc.getClient=getClient;
+ assert.equal((await cb(f.runtime,cookie)).headers.get('location'),origin+'/?auth=invalid');
+ assert.equal(f.completeCalls,0);assert.equal(f.store.records.length,0);
+});
+test('OIDC token exchange failure remains invalid and consumes transaction',async()=>{
+ const f=fixture({tokenFailure:true}),cookie=pair(await start(f.runtime),'__Host-trama_access_oidc');
+ assert.equal((await cb(f.runtime,cookie)).headers.get('location'),origin+'/?auth=invalid');
+ assert.equal(f.completeCalls,1);assert.equal(f.store.records.length,0);
+ assert.equal((await cb(f.runtime,cookie)).headers.get('location'),origin+'/?auth=invalid');
+ assert.equal(f.completeCalls,1);
+});

@@ -51,8 +51,9 @@ export async function handleOidcCallback(request:Request,runtime:AccessRuntime):
     // Atomic consume before contacting the identity provider. Failed/aborted exchanges are never retried.
     const transaction=await runtime.oidc.transactions.consume(state,binding);
     if(!transaction) return result(runtime,'invalid');
+    const client=await runtime.oidc.getClient();
     let verified;
-    try { verified=await (await runtime.oidc.getClient()).complete(callback,transaction); }
+    try { verified=await client.complete(callback,transaction); }
     catch { return result(runtime,'invalid'); }
     const now=runtime.now();
     const identityRateKey=verified.verifiedEmail??`${verified.issuer}:${verified.subject}`;
