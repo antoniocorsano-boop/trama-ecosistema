@@ -1,1 +1,0 @@
-{"kind":"head","expected":"HEAD_MISMATCH","data":{"exactHead":"abc","observedHead":"def"}}
