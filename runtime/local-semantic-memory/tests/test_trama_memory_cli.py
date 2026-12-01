@@ -13,6 +13,11 @@ from unittest.mock import patch
 class TramaMemoryCliContractTests(unittest.TestCase):
     def setUp(self):
         self.module = importlib.import_module('trama_memory')
+        # CLI contract tests simulate the supervisor and health endpoints.
+        # Keep port ownership deterministic; dedicated ownership tests cover conflicts.
+        port_probe = patch.object(self.module, '_loopback_port_in_use', return_value=False)
+        port_probe.start()
+        self.addCleanup(port_probe.stop)
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         root = Path(self.tmp.name)
