@@ -1,49 +1,57 @@
-name: ACCESS Git recovery bridge
+name: ACCESS dependency recovery
 on:
   push:
     branches: ['lab/access-postgres-recovery-01']
 permissions:
   contents: read
 jobs:
-  transfer:
+  recovery:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     env:
-      BASE: '0cb8f1850e9b55bac599f6fe87bfc1ff39a9d32c'
-      TARGET: '5fd08443828184303c236e4874252174419d1550'
-      EXPECTED_TREE: '56e848ff4c56f79f52e079d730e3d47495867df7'
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+      npm_config_audit: 'false'
+      npm_config_fund: 'false'
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
           persist-credentials: false
-      - name: Produce and verify incremental Git bundle
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Acquire exact lockfile dependencies
         run: |
           set -euxo pipefail
-          git cat-file -e "$BASE^{commit}"
-          git cat-file -e "$TARGET^{commit}"
-          git merge-base --is-ancestor "$BASE" "$TARGET"
-          test "$(git rev-parse "$TARGET^{tree}")" = "$EXPECTED_TREE"
-          git update-ref refs/heads/access-recovery-base "$BASE"
-          git update-ref refs/heads/access-recovered "$TARGET"
-          mkdir -p recovery
-          git bundle create recovery/access.bundle refs/heads/access-recovered "^$BASE"
-          git bundle list-heads recovery/access.bundle
-          verify="$RUNNER_TEMP/access-bridge-verify"
-          git init --bare "$verify"
-          git -C "$verify" fetch --no-tags "$GITHUB_WORKSPACE" refs/heads/access-recovery-base:refs/heads/access-recovery-base
-          git -C "$verify" bundle verify "$GITHUB_WORKSPACE/recovery/access.bundle"
-          git -C "$verify" fetch --no-tags "$GITHUB_WORKSPACE/recovery/access.bundle" refs/heads/access-recovered:refs/heads/access-recovered
-          test "$(git -C "$verify" rev-parse refs/heads/access-recovered)" = "$TARGET"
-          test "$(git -C "$verify" rev-parse 'refs/heads/access-recovered^{tree}')" = "$EXPECTED_TREE"
-          git -C "$verify" fsck --full --no-dangling
-          printf '%s\n' "BASE=$BASE" "TARGET=$TARGET" "TREE=$EXPECTED_TREE" "RESTORE=PASS" > recovery/MANIFEST.txt
-          (cd recovery && sha256sum access.bundle MANIFEST.txt > SHA256SUMS && sha256sum -c SHA256SUMS)
-          test "$(stat -c %s recovery/access.bundle)" -le 104857600
-          du -sh recovery
+          test "$(git hash-object apps/access/package.json)" = "4fb1ceae5813a281aa8a2620a5a19caf3f0b17fc"
+          test "$(git hash-object apps/access/package-lock.json)" = "c3b8d5e0e0d5d93eacf4a0f250675309e83eb9e1"
+          mkdir -p recovery/contract recovery/npm-cache
+          cp apps/access/package{,-lock}.json recovery/contract/
+          cd apps/access
+          npm ci --no-audit --no-fund --cache "$GITHUB_WORKSPACE/recovery/npm-cache"
+          node --version > "$GITHUB_WORKSPACE/recovery/node-version.txt"
+          npm --version > "$GITHUB_WORKSPACE/recovery/npm-version.txt"
+          npm ls --all --json > "$GITHUB_WORKSPACE/recovery/dependency-tree.json"
+          git diff --exit-code -- package.json package-lock.json
+      - name: Verify offline installation
+        run: |
+          set -euxo pipefail
+          cd apps/access
+          npm ci --offline --no-audit --no-fund --cache "$GITHUB_WORKSPACE/recovery/npm-cache" 2>&1 | tee "$GITHUB_WORKSPACE/recovery/offline-install.log"
+          node -e "import('@supabase/supabase-js').then(x=>{if(typeof x.createClient!=='function')process.exit(1)})"
+          git diff --exit-code -- package.json package-lock.json
+          npm cache verify --cache "$GITHUB_WORKSPACE/recovery/npm-cache"
+      - name: Seal recovery archive
+        if: always()
+        run: |
+          set -euxo pipefail
+          test -d recovery/npm-cache/_cacache
+          rm -rf recovery/npm-cache/_logs
+          printf '%s\n' 'Source commit: 5fd08443828184303c236e4874252174419d1550' 'Lock blob: c3b8d5e0e0d5d93eacf4a0f250675309e83eb9e1' 'Restore: npm ci --offline --no-audit --no-fund --cache /absolute/path/to/recovery/npm-cache' 'Target Linux x86-64 glibc, Node 22.16.0; retain original lockfile. No credentials. Check workflow outcome before claiming qualification.' > recovery/README.txt
+          (cd recovery && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS && sha256sum -c SHA256SUMS)
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: ACCESS-GIT-BRIDGE-01
+          name: ACCESS-DEPENDENCY-RECOVERY-01
           path: recovery/
           retention-days: 1
           if-no-files-found: error
