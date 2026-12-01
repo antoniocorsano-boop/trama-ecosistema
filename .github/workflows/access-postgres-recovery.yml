@@ -1,63 +1,49 @@
-name: ACCESS PostgreSQL recovery
+name: ACCESS Git recovery bridge
 on:
   push:
     branches: ['lab/access-postgres-recovery-01']
 permissions:
   contents: read
 jobs:
-  recovery:
+  transfer:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
+    env:
+      BASE: '0cb8f1850e9b55bac599f6fe87bfc1ff39a9d32c'
+      TARGET: '5fd08443828184303c236e4874252174419d1550'
+      EXPECTED_TREE: '56e848ff4c56f79f52e079d730e3d47495867df7'
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
-      - name: Acquire Debian 13 PostgreSQL packages
+      - name: Produce and verify incremental Git bundle
         run: |
           set -euxo pipefail
-          mkdir -p recovery/packages
-          cp -a apps/access/supabase/migrations recovery/
-          cp apps/access/tests/r5-postgres.sql recovery/
-          docker pull debian@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
-          docker run --rm -v "$PWD/recovery:/out" debian@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 sh -ec '
-            apt-get update
-            apt-get install -y --download-only --no-install-recommends postgresql-17 postgresql-client-17
-            cp /var/cache/apt/archives/*.deb /out/packages/
-            dpkg-query -W > /out/base-packages.txt
-            apt-cache policy postgresql-17 postgresql-client-17 > /out/package-policy.txt
-          '
-          docker image inspect debian@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 --format '{{json .RepoDigests}}' > recovery/base-image.json
-      - name: Offline native certification
-        run: |
-          set -euxo pipefail
-          docker run --rm --network none -v "$PWD/recovery:/out:ro" debian@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 sh -ec '
-            export DEBIAN_FRONTEND=noninteractive
-            dpkg --unpack /out/packages/*.deb
-            dpkg --configure -a
-            test -z "$(dpkg --audit)"
-            apt-get check
-            pg_ctlcluster 17 main start
-            runuser -u postgres -- psql -X -v ON_ERROR_STOP=1 -c "CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE service_role NOLOGIN;"
-            runuser -u postgres -- createdb access_r5_ci
-            for migration in /out/migrations/*.sql; do
-              runuser -u postgres -- psql -X -v ON_ERROR_STOP=1 -d access_r5_ci -f "$migration"
-            done
-            runuser -u postgres -- psql -X -v ON_ERROR_STOP=1 -d access_r5_ci -f /out/r5-postgres.sql
-            /usr/lib/postgresql/17/bin/postgres --version
-            pg_ctlcluster 17 main stop
-          ' 2>&1 | tee recovery/offline-certification.log
-      - name: Seal recovery archive and evidence
-        if: always()
-        run: |
-          set -euxo pipefail
-          test -d recovery/packages
-          printf '%s\n' 'Access source: 5fd08443828184303c236e4874252174419d1550' 'Target: Debian 13 amd64' 'Packages: signed Debian APT repository; no external credentials.' 'Restore in a clean Debian 13 environment: dpkg --unpack ./packages/*.deb; dpkg --configure -a; apt-get check; pg_ctlcluster 17 main start. Use an isolated test database only. Never apply these migrations to a production database.' 'Offline qualification: see offline-certification.log and workflow outcome; archive presence alone is not certification.' > recovery/README.txt
-          (cd recovery && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS && sha256sum -c SHA256SUMS)
+          git cat-file -e "$BASE^{commit}"
+          git cat-file -e "$TARGET^{commit}"
+          git merge-base --is-ancestor "$BASE" "$TARGET"
+          test "$(git rev-parse "$TARGET^{tree}")" = "$EXPECTED_TREE"
+          git update-ref refs/heads/access-recovery-base "$BASE"
+          git update-ref refs/heads/access-recovered "$TARGET"
+          mkdir -p recovery
+          git bundle create recovery/access.bundle refs/heads/access-recovered "^$BASE"
+          git bundle list-heads recovery/access.bundle
+          verify="$RUNNER_TEMP/access-bridge-verify"
+          git init --bare "$verify"
+          git -C "$verify" fetch --no-tags "$GITHUB_WORKSPACE" refs/heads/access-recovery-base:refs/heads/access-recovery-base
+          git -C "$verify" bundle verify "$GITHUB_WORKSPACE/recovery/access.bundle"
+          git -C "$verify" fetch --no-tags "$GITHUB_WORKSPACE/recovery/access.bundle" refs/heads/access-recovered:refs/heads/access-recovered
+          test "$(git -C "$verify" rev-parse refs/heads/access-recovered)" = "$TARGET"
+          test "$(git -C "$verify" rev-parse 'refs/heads/access-recovered^{tree}')" = "$EXPECTED_TREE"
+          git -C "$verify" fsck --full --no-dangling
+          printf '%s\n' "BASE=$BASE" "TARGET=$TARGET" "TREE=$EXPECTED_TREE" "RESTORE=PASS" > recovery/MANIFEST.txt
+          (cd recovery && sha256sum access.bundle MANIFEST.txt > SHA256SUMS && sha256sum -c SHA256SUMS)
+          test "$(stat -c %s recovery/access.bundle)" -le 104857600
           du -sh recovery
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
-          name: ACCESS-POSTGRES-RECOVERY-01
+          name: ACCESS-GIT-BRIDGE-01
           path: recovery/
           retention-days: 1
           if-no-files-found: error
