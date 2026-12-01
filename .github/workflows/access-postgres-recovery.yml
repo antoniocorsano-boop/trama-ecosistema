@@ -1,4 +1,4 @@
-name: ACCESS local PostgreSQL driver recovery
+name: LF3 Keycloak official release recovery
 on:
   push:
     branches: ['lab/access-postgres-recovery-01']
@@ -8,37 +8,21 @@ jobs:
   recovery:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    env:
-      npm_config_audit: 'false'
-      npm_config_fund: 'false'
-      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22.16.0'
-      - name: Recover pinned driver only
+      - name: Recover immutable official distribution
         run: |
           set -euxo pipefail
-          mkdir -p recovery/driver recovery/npm-cache
-          printf '%s\n' '{"name":"access-driver-recovery","version":"1.0.0","private":true,"dependencies":{"pg":"8.23.1"},"devDependencies":{"@types/pg":"8.23.1"}}' > recovery/driver/package.json
-          cd recovery/driver
-          npm install --ignore-scripts --no-audit --no-fund --cache ../npm-cache
-          npm ci --offline --ignore-scripts --no-audit --no-fund --cache ../npm-cache
-          node -e "const p=require('pg/package.json');if(p.version!=='8.23.1'||typeof require('pg').Pool!=='function')process.exit(1);console.log(p.version)"
-          npm ls --all --json > ../dependency-tree.json
-          rm -rf node_modules ../npm-cache/_logs
-          cd ..
-          node -v > node-version.txt
-          npm -v > npm-version.txt
-          printf '%s\n' 'Incremental pg driver cache only; original Access dependencies remain separately archived. Driver installation verified without network fetches via npm ci --offline. No database or production credentials.' > README.txt
-          find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          mkdir -p recovery
+          cd recovery
+          curl --fail --location --retry 2 --max-time 240 -o keycloak-26.8.2.tar.gz https://github.com/keycloak/keycloak/releases/download/26.8.2/keycloak-26.8.2.tar.gz
+          echo 'dd124787283918bc597628887168333465ee2a811a389e0003569e52be7e487f  keycloak-26.8.2.tar.gz' > SHA256SUMS
           sha256sum -c SHA256SUMS
+          tar -tzf keycloak-26.8.2.tar.gz > distribution-files.txt
+          grep -x 'keycloak-26.8.2/bin/kc.sh' distribution-files.txt
+          printf '%s\n' 'Official upstream release 26.8.2, 2026-11-05; release asset SHA-256 verified against GitHub release metadata. No TRAMA source or data.' > README.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ACCESS-LF2-DRIVER-RECOVERY-01
+          name: ACCESS-LF3-KEYCLOAK-RECOVERY-01
           path: recovery/
           retention-days: 1
           if-no-files-found: error
