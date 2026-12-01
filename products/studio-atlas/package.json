@@ -9,6 +9,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "start:beta": "node scripts/start-beta.mjs",
+    "test:pwa": "node --test scripts/pwa.test.mjs scripts/beta-access.test.mjs",
     "test": "tsx --test lib/*.test.ts lib/canonical/*.test.ts",
     "typecheck": "tsc --noEmit",
     "visual-factory:preflight-references": "tsx scripts/compile-canonical-visual-preflight.ts --mode references",

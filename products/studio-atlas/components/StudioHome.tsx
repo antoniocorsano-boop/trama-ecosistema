@@ -10,6 +10,7 @@ import {
   updateProject,
 } from "../lib/store";
 import type { PathwayProject } from "../lib/model";
+import { StudioPwa } from "./StudioPwa";
 import { AtelierWorkflow } from "./AtelierWorkflow";
 import { AGRICULTURE_GUIDE } from "../lib/canonical/agriculture";
 
@@ -45,6 +46,7 @@ export function StudioHome() {
         <div className="studio-home-actions"><Link className="secondary-action" href="/edutwin">Continua da ChatGPT</Link><Link className="secondary-action" href="/attivita">Importa attività</Link><Link className="primary-action" href="/nuovo">Nuovo percorso</Link></div>
       </header>
 
+      <StudioPwa />
       <AtelierWorkflow />
 
       <WorkModePicker value={mode} onChange={setMode} />

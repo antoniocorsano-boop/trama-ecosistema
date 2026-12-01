@@ -697,3 +697,12 @@ h2 { font-size: 22px; margin: 0; letter-spacing: -.02em; }
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* Installazione PWA, senza overlay sui normali strumenti. */
+.studio-pwa {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px 20px;margin:20px 0;padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--ink)}
+.studio-pwa > div {flex:1 1 260px;min-width:0}
+.studio-pwa p {margin:6px 0 0;font-size:.9rem;overflow-wrap:anywhere}
+.studio-pwa details {max-width:100%;flex:0 1 260px}
+.studio-pwa summary {cursor:pointer;font-weight:600}
+.studio-pwa button {min-height:44px}
+.studio-pwa :focus-visible {outline:2px solid var(--accent);outline-offset:3px}
