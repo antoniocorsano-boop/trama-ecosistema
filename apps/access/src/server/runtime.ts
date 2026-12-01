@@ -14,6 +14,12 @@ import { SupabaseAuthProvider } from '../infrastructure/supabase/supabase-auth-p
 import { SupabaseIdentityRepository } from '../infrastructure/supabase/supabase-identity-repository.ts';
 import { SupabaseSessionStore } from '../infrastructure/supabase/supabase-session-store.ts';
 import { SupabaseRateLimiter } from '../infrastructure/supabase/supabase-rate-limiter.ts';
+import { createLocalPostgresStore, loadLocalPostgresConfig } from '../infrastructure/postgres/local-postgres.ts';
+
+import { createOidcClient, loadOidcConfig, type AccessOidcClient } from '../infrastructure/oidc/oidc-client.ts';
+import { createOidcLogoutVerifier, type VerifiedOidcLogout } from '../infrastructure/oidc/oidc-logout.ts';
+import { runAccessRpc } from '../infrastructure/supabase/supabase-rpc.ts';
+import { OidcTransactionStore, type OidcTransactions } from '../infrastructure/oidc/oidc-transaction-store.ts';
 
 export interface AccessRuntime {
   config: AccessConfig;
@@ -23,6 +29,8 @@ export interface AccessRuntime {
   authProvider: AuthProviderAdapter;
   applicationRegistry: readonly ApplicationRegistryEntry[];
   now: () => Date;
+  close?: () => Promise<void>;
+  oidc?: { getClient: () => Promise<AccessOidcClient>; transactions: OidcTransactions; verifyLogout?: (token:string)=>Promise<VerifiedOidcLogout>; revokeProviderSession?: (logout:VerifiedOidcLogout)=>Promise<void> };
 }
 class DisabledProvider implements AuthProviderAdapter {
   async checkAvailability(_input: { signal: AbortSignal }): Promise<boolean> { return false; }
@@ -34,11 +42,10 @@ declare global {
   var __tramaAccessPhase2Runtime: AccessRuntime | undefined;
 }
 
-function requiredSupabaseConfig(env: NodeJS.ProcessEnv): { url: string; secretKey: string; publishableKey: string; issuer: string } {
+function requiredSupabaseProviderConfig(env: NodeJS.ProcessEnv): { url: string; publishableKey: string; issuer: string } {
   const rawUrl = env.ACCESS_SUPABASE_URL?.trim();
-  const secretKey = env.ACCESS_SUPABASE_SECRET_KEY?.trim();
   const publishableKey = env.ACCESS_SUPABASE_PUBLISHABLE_KEY?.trim();
-  if (!rawUrl || !secretKey || !publishableKey) throw new Error('SUPABASE_CONFIG_MISSING');
+  if (!rawUrl || !publishableKey) throw new Error('SUPABASE_CONFIG_MISSING');
   if (publishableKey.startsWith('sb_secret_')) throw new Error('SUPABASE_PUBLISHABLE_KEY_INVALID');
   let url: URL;
   try {
@@ -50,7 +57,7 @@ function requiredSupabaseConfig(env: NodeJS.ProcessEnv): { url: string; secretKe
     throw new Error('SUPABASE_URL_INVALID');
   }
   const normalizedUrl = url.origin;
-  return { url: normalizedUrl, secretKey, publishableKey, issuer: `${normalizedUrl}/auth/v1` };
+  return { url: normalizedUrl, publishableKey, issuer: `${normalizedUrl}/auth/v1` };
 }
 
 function createAvailabilityProbe(
@@ -81,9 +88,28 @@ export function createAccessRuntime(env: NodeJS.ProcessEnv = process.env, fetchI
   const config = loadAccessConfig(env);
   const e2eSeed = env.ACCESS_E2E_SEED === '1' && config.providerKind === 'fake' && config.storeKind === 'memory';
 
-  if (config.providerKind === 'supabase' && config.storeKind === 'supabase') {
-    const live = requiredSupabaseConfig(env);
-    const rpcClient = createSupabaseServerClient({ url: live.url, secretKey: live.secretKey, fetchImpl });
+  if (config.providerKind === 'oidc') {
+    const oidcConfig = loadOidcConfig(env, config.origin);
+    const local = createLocalPostgresStore(loadLocalPostgresConfig(env));
+    const rpc = local.client;
+    let verifier:ReturnType<typeof createOidcLogoutVerifier>|undefined;
+    const verifyLogout=async(token:string)=>{
+      verifier??=createOidcLogoutVerifier(oidcConfig,fetchImpl).catch(error=>{verifier=undefined;throw error;});
+      return (await verifier)(token);
+    };
+    const revokeProviderSession=async(logout:VerifiedOidcLogout)=>{
+      if(logout.issuer!==oidcConfig.issuer)throw new Error('OIDC_LOGOUT_INVALID');
+      await runAccessRpc<null>(rpc,'access_oidc_session_revoke',{p_issuer:logout.issuer,p_provider_session_digest:logout.sessionDigest});
+    };
+    return {config,identityRepository:new SupabaseIdentityRepository(rpc),sessionStore:new SupabaseSessionStore(rpc),rateLimiter:new SupabaseRateLimiter(rpc),authProvider:new DisabledProvider(),applicationRegistry:APPLICATION_REGISTRY,now:()=>new Date(),close:local.close,oidc:{getClient:()=>createOidcClient(oidcConfig,fetchImpl),transactions:new OidcTransactionStore(rpc),verifyLogout,revokeProviderSession}};
+  }
+
+  if (config.providerKind === 'supabase' && (config.storeKind === 'supabase' || config.storeKind === 'postgres')) {
+    const live = requiredSupabaseProviderConfig(env);
+    const secretKey = env.ACCESS_SUPABASE_SECRET_KEY?.trim();
+    if (config.storeKind === 'supabase' && !secretKey) throw new Error('SUPABASE_CONFIG_MISSING');
+    const local = config.storeKind === 'postgres' ? createLocalPostgresStore(loadLocalPostgresConfig(env)) : undefined;
+    const rpcClient = local?.client ?? createSupabaseServerClient({ url: live.url, secretKey: secretKey!, fetchImpl });
     const identityRepository = new SupabaseIdentityRepository(rpcClient);
     const sessionStore = new SupabaseSessionStore(rpcClient);
     const rateLimiter = new SupabaseRateLimiter(rpcClient);
@@ -94,7 +120,7 @@ export function createAccessRuntime(env: NodeJS.ProcessEnv = process.env, fetchI
       fetchImpl,
       availabilityProbe: createAvailabilityProbe(live.url, live.publishableKey, fetchImpl),
     });
-    return { config, identityRepository, sessionStore, rateLimiter, authProvider, applicationRegistry: APPLICATION_REGISTRY, now: () => new Date() };
+    return { config, identityRepository, sessionStore, rateLimiter, authProvider, applicationRegistry: APPLICATION_REGISTRY, now: () => new Date(), ...(local ? { close: local.close } : {}) };
   }
 
   const identityRepository = e2eSeed ? new InMemoryIdentityRepository({
@@ -131,6 +157,6 @@ export function createAccessRuntime(env: NodeJS.ProcessEnv = process.env, fetchI
 export function getRuntime(): AccessRuntime {
   if (globalThis.__tramaAccessPhase2Runtime) return globalThis.__tramaAccessPhase2Runtime;
   const runtime = createAccessRuntime(process.env);
-  if (runtime.config.nodeEnv !== 'production') globalThis.__tramaAccessPhase2Runtime = runtime;
+  if (runtime.config.nodeEnv !== 'production' || runtime.config.storeKind === 'postgres') globalThis.__tramaAccessPhase2Runtime = runtime;
   return runtime;
 }

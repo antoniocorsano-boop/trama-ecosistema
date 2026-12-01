@@ -30,3 +30,8 @@ test('rejects mixed provider/store pairs', () => {
   assert.throws(() => loadAccessConfig({ NODE_ENV: 'production', ACCESS_PROVIDER_KIND: 'supabase', ACCESS_STORE_KIND: 'disabled', ACCESS_ORIGIN: 'https://access.example.test' }));
   assert.throws(() => loadAccessConfig({ NODE_ENV: 'test', ACCESS_PROVIDER_KIND: 'fake', ACCESS_STORE_KIND: 'supabase', ACCESS_ORIGIN: 'http://localhost:3000' }));
 });
+
+test('OIDC config reports the non-renewable 600-second lifetime',()=>{
+ const cfg=loadAccessConfig({NODE_ENV:'production',ACCESS_PROVIDER_KIND:'oidc',ACCESS_STORE_KIND:'postgres',ACCESS_ORIGIN:'https://access.example.test'});
+ assert.equal(cfg.sessionTtlSeconds,600);
+});

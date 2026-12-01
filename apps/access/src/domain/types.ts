@@ -39,6 +39,8 @@ export type PrincipalResolution =
   | { ok: true; principal: Principal; alias: LoginAlias; context: InstitutionalContext }
   | { ok: false; code: 'ACCESS_DENIED' };
 
+export type AccessAuthMethod = 'EMAIL_MAGIC_LINK' | 'OIDC_AUTH_CODE';
+
 export interface AccessSessionRecord {
   sessionDigest: string;
   principalId: string;
@@ -46,9 +48,10 @@ export interface AccessSessionRecord {
   aliasId: string;
   providerIssuer: string;
   providerSubject: string;
+  providerSessionDigest?: string;
   createdAt: Date;
   absoluteExpiresAt: Date;
   revokedAt?: Date;
-  authMethod: 'EMAIL_MAGIC_LINK';
+  authMethod: AccessAuthMethod;
   lastEntitlementCheckAt: Date;
 }

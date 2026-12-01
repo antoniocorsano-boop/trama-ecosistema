@@ -53,3 +53,14 @@ test('cookie is host-only secure and bounded', () => {
   assert.equal(value.includes('Domain='), false);
   assert.match(clearAccessSessionCookie(), /Max-Age=0/);
 });
+
+test('OIDC expiry policy is independent of the legacy eight-hour Magic Link policy', async()=>{
+ const store=new InMemorySessionStore();
+ const {secret,record}=await issueAccessSession({store,principalId:'p1',contextId:'c1',now,...binding,authMethod:'OIDC_AUTH_CODE',providerSessionDigest:'a'.repeat(64)});
+ assert.equal(+record.absoluteExpiresAt-+now,600_000);
+ const input={store,secret,principalActive:true,contextActive:true,bindingActive:true};
+ assert.equal((await validateAccessSession({...input,now:new Date(+now+599_999)})).ok,true);
+ assert.deepEqual(await validateAccessSession({...input,now:new Date(+now+600_000)}),{ok:false,code:'SESSION_EXPIRED'});
+ store.records[0]!.absoluteExpiresAt=new Date(+now+28_800_000);
+ assert.equal((await validateAccessSession({...input,now})).ok,false);
+});

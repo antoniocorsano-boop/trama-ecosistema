@@ -33,6 +33,7 @@ function redirectWithPkceClear(location: string, accessSessionSecret?: string): 
 }
 
 export async function handleMagicLinkCallback(request: Request, runtime: AccessRuntime): Promise<Response> {
+  if (runtime.config.providerKind === 'oidc') return new Response(null, {status:404});
   let url: URL;
   try {
     url = new URL(request.url);
