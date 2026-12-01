@@ -13,9 +13,13 @@ const token=randomBytes(32);const digest=createHash('sha256').update(token).dige
 const authorization='Basic '+Buffer.from('beta:'+token.toString('base64url')).toString('base64');
 const env={PATH:process.env.PATH,HOME:process.env.HOME,NEXT_TELEMETRY_DISABLED:'1',PORT:String(port),STUDIO_ATLAS_BETA_ACCESS_SHA256:digest};
 const child=spawn(process.execPath,['scripts/start-beta.mjs'],{env,stdio:['ignore','pipe','pipe']});
+// Observe completion before polling so an early exit cannot be missed.
+let startupError;
+child.once('error',error=>{startupError=error;});
+const childClosed=new Promise(resolve=>child.once('close',resolve));
 let logs='';child.stdout.on('data',v=>logs+=v);child.stderr.on('data',v=>logs+=v);
 try {
- for(let i=0;i<80;i++){if(child.exitCode!==null)throw Error('beta process exited');try{const r=await fetch(origin);await r.text();break;}catch{if(i===79)throw Error('startup timeout');await new Promise(r=>setTimeout(r,200));}}
+ for(let i=0;i<80;i++){if(startupError)throw startupError;if(child.exitCode!==null||child.signalCode!==null)throw Error('beta process exited');try{const r=await fetch(origin);await r.text();break;}catch{if(i===79)throw Error('startup timeout');await new Promise(r=>setTimeout(r,200));}}
  const get=(path,authorized=true,opts={})=>fetch(origin+path,{...opts,headers:{...(authorized?{Authorization:authorization}:{}),...opts.headers}});
  await test('unauthenticated actual Next pages, assets, worker and processing are denied',async()=>{
   for(const path of ['/','/nuovo','/attivita','/edutwin','/pwa/manifest.webmanifest','/studio-sw.js','/pwa/icon-192.png','/api/education-diagram']){const r=await get(path,false,{method:path.startsWith('/api/')?'POST':'GET'});assert.equal(r.status,401,path);assert.match(r.headers.get('cache-control'),/no-store/);await r.text();}
@@ -29,4 +33,4 @@ try {
   const ok=await send('/api/education-diagram');assert.equal(ok.status,200);const result=await ok.json();assert.ok(result.files&&Object.keys(result.files).length>0);assert.match(ok.headers.get('cache-control'),/no-store/);
   for(const [path,o] of [['/api/education-diagram','https://other.invalid'],['/api/attivita/importa',origin],['/api/visual-factory/execute',origin]]){const r=await send(path,o);assert.equal(r.status,403);await r.text();}
  });
-} finally {child.kill('SIGTERM');await new Promise(r=>child.once('exit',r));if(logs.includes(token.toString('base64url'))||logs.includes(digest)||logs.includes(authorization))throw Error('credential in process output');}
+} finally {if(child.pid&&child.exitCode===null&&child.signalCode===null)child.kill('SIGTERM');await childClosed;if(logs.includes(token.toString('base64url'))||logs.includes(digest)||logs.includes(authorization))throw Error('credential in process output');}

@@ -41,6 +41,12 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: PWA and beta access contracts
+        run: npm run test:pwa
+
+      - name: Protected beta HTTP qualification
+        run: ./node_modules/.bin/tsx scripts/qualify-beta-http.mjs
+
       - name: Product boundary checks
         run: |
           ! grep -R "studentName\|classId\|KAGGLE\|AZURE_CREDENTIALS\|kubectl\|sky launch" app components lib
