@@ -1,6 +1,9 @@
+import { sessionTtlSeconds } from '../domain/session-policy.ts';
+import type { AccessAuthMethod } from '../domain/types.ts';
+
 export const ACCESS_SESSION_COOKIE = '__Host-trama_access_session';
-export function serializeAccessSessionCookie(secret: string): string {
-  return `${ACCESS_SESSION_COOKIE}=${secret}; Path=/; Max-Age=28800; HttpOnly; Secure; SameSite=Lax`;
+export function serializeAccessSessionCookie(secret: string, method: AccessAuthMethod = 'EMAIL_MAGIC_LINK'): string {
+  return `${ACCESS_SESSION_COOKIE}=${secret}; Path=/; Max-Age=${sessionTtlSeconds(method)}; HttpOnly; Secure; SameSite=Lax`;
 }
 export function clearAccessSessionCookie(): string {
   return `${ACCESS_SESSION_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`;

@@ -5,6 +5,7 @@ import { requestPilotMagicLink } from '../../domain/auth-service.ts';
 import { createPkceVerifier, readPkceVerifier, serializePkceVerifierCookie } from '../pkce-cookie.ts';
 
 export async function handleRequestMagicLink(request: Request, runtime: AccessRuntime): Promise<Response> {
+  if (runtime.config.providerKind === 'oidc') return new Response(null, {status:404});
   try {
     assertSameOrigin(request, runtime.config.origin);
   } catch {

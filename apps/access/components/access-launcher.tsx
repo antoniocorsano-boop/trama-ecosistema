@@ -2,7 +2,7 @@
 
 import type { LauncherCard } from '../src/domain/launcher-service.ts';
 
-export function AccessLauncher({ cards }: { cards: LauncherCard[] }) {
+export function AccessLauncher({ cards, oidc=false }: { cards: LauncherCard[]; oidc?:boolean }) {
   async function logout() {
     await fetch('/api/auth/logout', { method: 'POST' });
     window.location.reload();
@@ -14,7 +14,7 @@ export function AccessLauncher({ cards }: { cards: LauncherCard[] }) {
           <p className="access-kicker">Contesto attivo</p>
           <h2 id="launcher-title">Le tue applicazioni</h2>
         </div>
-        <button className="access-secondary" type="button" onClick={logout}>Esci</button>
+        {oidc ? <form method="post" action="/api/auth/logout"><button className="access-secondary" type="submit">Esci</button></form> : <button className="access-secondary" type="button" onClick={logout}>Esci</button>}
       </div>
       {cards.length === 0 ? (
         <p className="launcher-empty">Nessuna applicazione disponibile per questo contesto.</p>

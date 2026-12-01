@@ -1,4 +1,4 @@
-import type { AccessSessionRecord } from '../../domain/types.ts';
+import type { AccessSessionRecord, AccessAuthMethod } from '../../domain/types.ts';
 import type { SessionStore } from '../../ports/session-store.ts';
 import { runAccessRpc, type SupabaseRpcClientLike } from './supabase-rpc.ts';
 
@@ -9,10 +9,11 @@ type SessionRow = {
   alias_id: string;
   provider_issuer: string;
   provider_subject: string;
+  provider_session_digest?: string | null;
   created_at: string;
   absolute_expires_at: string;
   revoked_at?: string | null;
-  auth_method: 'EMAIL_MAGIC_LINK';
+  auth_method: AccessAuthMethod;
   last_entitlement_check_at: string;
 };
 
@@ -25,6 +26,7 @@ function fromRow(row: SessionRow | null): AccessSessionRecord | null {
     aliasId: row.alias_id,
     providerIssuer: row.provider_issuer,
     providerSubject: row.provider_subject,
+    ...(row.provider_session_digest ? {providerSessionDigest:row.provider_session_digest}:{}),
     createdAt: new Date(row.created_at),
     absoluteExpiresAt: new Date(row.absolute_expires_at),
     revokedAt: row.revoked_at ? new Date(row.revoked_at) : undefined,
@@ -37,7 +39,9 @@ export class SupabaseSessionStore implements SessionStore {
   constructor(private readonly client: SupabaseRpcClientLike) {}
 
   async create(session: AccessSessionRecord): Promise<void> {
-    await runAccessRpc<null>(this.client, 'access_session_create', {
+    const oidc=session.authMethod==='OIDC_AUTH_CODE';
+    if(oidc&&!/^[0-9a-f]{64}$/.test(session.providerSessionDigest??''))throw new Error('OIDC_SESSION_INVALID');
+    await runAccessRpc<null>(this.client, oidc?'access_oidc_session_create':'access_session_create', {
       p_session_digest: session.sessionDigest,
       p_principal_id: session.principalId,
       p_context_id: session.contextId,
@@ -49,6 +53,7 @@ export class SupabaseSessionStore implements SessionStore {
       p_revoked_at: session.revokedAt?.toISOString() ?? null,
       p_auth_method: session.authMethod,
       p_last_entitlement_check_at: session.lastEntitlementCheckAt.toISOString(),
+      ...(oidc ? {p_provider_session_digest:session.providerSessionDigest}:{}),
     });
   }
 
