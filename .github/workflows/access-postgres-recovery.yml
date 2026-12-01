@@ -1,39 +1,33 @@
-name: LF3 OIDC client dependency recovery
+name: LF3-C3 isolated browser qualification
 on:
   push:
     branches: ['lab/access-postgres-recovery-01']
 permissions:
   contents: read
 jobs:
-  recovery:
+  qualification:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 18
     env:
       npm_config_audit: 'false'
       npm_config_fund: 'false'
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22.16.0'
-      - name: Recover pinned OIDC client
-        run: |
-          set -euxo pipefail
-          mkdir -p recovery/client recovery/npm-cache
-          printf '%s\n' '{"name":"access-oidc-recovery","version":"1.0.0","private":true,"type":"module","dependencies":{"openid-client":"6.9.1"}}' > recovery/client/package.json
-          cd recovery/client
-          npm install --ignore-scripts --no-audit --no-fund --cache ../npm-cache
-          npm ci --offline --ignore-scripts --no-audit --no-fund --cache ../npm-cache
-          node --input-type=module -e "import * as c from 'openid-client'; if(typeof c.authorizationCodeGrant!=='function'||typeof c.discovery!=='function'||typeof c.enableNonRepudiationChecks!=='function')process.exit(1); console.log('OIDC client API PASS')"
-          npm ls --all --json > ../dependency-tree.json
-          rm -rf node_modules ../npm-cache/_logs
-          cd ..
-          node -v > node-version.txt
-          npm -v > npm-version.txt
-          find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
-          sha256sum -c SHA256SUMS
-      - uses: actions/upload-artifact@v4
+      - uses: actions/setup-java@v4
         with:
-          name: ACCESS-LF3-OIDC-CLIENT-RECOVERY-01
-          path: recovery/
+          distribution: temurin
+          java-version: '21'
+      - name: Exact Access subtree and real isolated browser qualification
+        run: bash lab/lf3-c3/qualify.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: TRAMA-LF3-C3-BROWSER-EVIDENCE
+          path: lf3-c3-evidence/
           retention-days: 1
-          if-no-files-found: error
+          if-no-files-found: warn
