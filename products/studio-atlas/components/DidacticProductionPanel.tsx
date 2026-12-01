@@ -38,8 +38,9 @@ export function DidacticProductionPanel({project,openStandaloneBanks=false}:{pro
   if(fresh.status==="READY"&&plan?.status==="READY"&&JSON.stringify(fresh)===JSON.stringify(plan))return fresh;
   return undefined;
  }
- const supported=materialContext&&["pack-gear","pack-agri"].includes(sourceForIdea(materialContext.project.idea)?.id??"");
- if(supported&&materialContext)return <>
+ const packId=materialContext?sourceForIdea(materialContext.project.idea)?.id:undefined;
+ const supported=packId==="pack-gear"||packId==="pack-agri";
+ if(packId==="pack-gear"&&materialContext)return <>
   <DidacticMaterialWorkflow context={materialContext} getCurrent={getMaterialContext}/>
   <details open={openStandaloneBanks || undefined}><summary>Strumenti di produzione avanzati</summary><EducationDiagramBank didacticSeed={plan?.diagram} getDidacticSeed={()=>confirmed()?.diagram}/><SimulationLabBank didacticGearRequested={!!plan?.requests.some(r=>r.target==="GEAR")} confirmDidacticGear={()=>!!confirmed()?.requests.some(r=>r.target==="GEAR")}/></details>
  </>;
@@ -56,7 +57,7 @@ export function DidacticProductionPanel({project,openStandaloneBanks=false}:{pro
     </li>)}</ul>}
    </>}
   </section>
-  {materialContext&&<DidacticMaterialWorkflow context={materialContext} getCurrent={getMaterialContext} historyOnly/>}
+  {materialContext&&<DidacticMaterialWorkflow context={materialContext} getCurrent={getMaterialContext} historyOnly={!supported}/>}
   <div id="didactic-diagram-bank"><EducationDiagramBank didacticSeed={plan?.diagram} getDidacticSeed={()=>confirmed()?.diagram}/></div>
   <div id="didactic-simulation-bank"><SimulationLabBank didacticGearRequested={!!plan?.requests.some(r=>r.target==="GEAR")} confirmDidacticGear={()=>!!confirmed()?.requests.some(r=>r.target==="GEAR")}/></div>
  </>;
