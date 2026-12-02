@@ -1,0 +1,71 @@
+name: TRAMA Infrastructure Acquisition - Blender R1
+'on':
+  push:
+    branches: [infra/acquisition-blender-01]
+    paths:
+      - '.github/workflows/trama-infra-acquisition-blender.yml'
+permissions:
+  contents: read
+concurrency:
+  group: trama-infra-acquisition-blender-01
+  cancel-in-progress: false
+jobs:
+  acquire:
+    if: github.repository == 'antoniocorsano-boop/trama-ecosistema' && github.run_attempt == 1 && github.event.deleted == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Acquire pinned upstream files without executing them
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 022
+          cd "$RUNNER_TEMP"
+          mkdir acquisition
+          cd acquisition
+          commit=11310568838d854fceff28e261e71854c2dab76b
+          binary=blender-5.2.3-linux-x64.tar.xz
+          base=https://download.blender.org/release/Blender5.2
+          curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location --connect-timeout 20 --max-time 120 --max-filesize 1000000 "$base/blender-5.2.3.sha256" -o blender-5.2.3.sha256
+          curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location --connect-timeout 20 --max-time 300 --max-filesize 385331224 "$base/$binary" -o "$binary"
+          test "$(stat -c %s "$binary")" = 385331224
+          python3 - <<'PY'
+          import hashlib, pathlib, re
+          name = 'blender-5.2.3-linux-x64.tar.xz'
+          rows = pathlib.Path('blender-5.2.3.sha256').read_text(encoding='ascii').splitlines()
+          pattern = re.compile(r'([0-9a-fA-F]{64})[ \t]+\*?' + re.escape(name))
+          matches = [m.group(1).lower() for row in rows if (m := pattern.fullmatch(row.strip()))]
+          if len(matches) != 1:
+              raise SystemExit('Missing or ambiguous official checksum')
+          with open(name, 'rb') as file:
+              actual = hashlib.file_digest(file, 'sha256').hexdigest()
+          if actual != matches[0]:
+              raise SystemExit('Official checksum mismatch')
+          print('Official binary SHA-256 verified:', actual)
+          PY
+          git init -q upstream
+          git -C upstream remote add origin https://github.com/EL4CTEO/blender-skills.git
+          git -C upstream -c fetch.fsckObjects=true fetch --depth=1 --no-tags origin "$commit"
+          test "$(git -C upstream rev-parse FETCH_HEAD)" = "$commit"
+          git -C upstream fsck --strict --no-reflogs "$commit"
+          git -C upstream ls-tree -r "$commit" > upstream-git-tree.txt
+          git -C upstream archive --format=zip --prefix=blender-skills/ "$commit" > blender-skills-v1.3.4.zip
+          git -C upstream show "$commit:LICENSE" > blender-skills-LICENSE.txt
+          printf '%s\n' 'Original, unmodified Blender binary. Corresponding source: https://download.blender.org/source/blender-5.2.3.tar.xz' 'Licensing: https://www.blender.org/about/license/' 'Blender Agent Skills: MIT; exact commit 11310568838d854fceff28e261e71854c2dab76b.' > PROVENANCE.txt
+          sha256sum "$binary" blender-5.2.3.sha256 blender-skills-v1.3.4.zip blender-skills-LICENSE.txt upstream-git-tree.txt PROVENANCE.txt > SHA256SUMS
+          sha256sum --strict -c SHA256SUMS
+      - name: Transfer verified files for local recovery
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: TRAMA-BLENDER-DEPENDENCY-RECOVERY-01
+          path: |
+            ${{ runner.temp }}/acquisition/blender-5.2.3-linux-x64.tar.xz
+            ${{ runner.temp }}/acquisition/blender-5.2.3.sha256
+            ${{ runner.temp }}/acquisition/blender-skills-v1.3.4.zip
+            ${{ runner.temp }}/acquisition/blender-skills-LICENSE.txt
+            ${{ runner.temp }}/acquisition/upstream-git-tree.txt
+            ${{ runner.temp }}/acquisition/PROVENANCE.txt
+            ${{ runner.temp }}/acquisition/SHA256SUMS
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
