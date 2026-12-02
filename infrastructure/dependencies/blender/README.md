@@ -19,3 +19,11 @@ Verifica locale della sintassi YAML, Bash e Python; sei casi di prova del verifi
 ## Stato
 
 HOLD fino all'acquisizione effettiva, alla verifica del pacchetto recuperato e al collaudo originale di Blender Agent Skills. Non equivale a una qualificazione di Blender o all'ammissione produttiva di TRAMA. Non rilanciare automaticamente dopo un fallimento.
+
+## Qualificazione cumulativa autorizzata — 2 dicembre 2026
+
+Acquisizione precedente: run 46811842621, artefatto 15570553275, 391606634 byte, SHA-256 e630126b853d188a376a5dbb44b593796b686a7c9f1fd17c5539811eb10928fe. Copia conservata nella Libreria, identificativo libfile_a376f03757048191b19fe35e9b1d01f7.
+
+Una sola esecuzione infrastrutturale di qualificazione, con riuso dell'artefatto esistente, senza nuovo download dalla distribuzione originaria. Controlli di integrità, 191 blob Git, inventario di 79 prove, esiti individuali e risorsa GLB dimostrativa. Eventuali skip grafici non sono PASS. Nessuna pubblicazione produttiva, fusione o rilancio automatico. Il terminale locale restituisce ClientError prima dell'esecuzione; prove locali non eseguite. Verifica statica del testo della procedura mediante connettore, sintassi effettiva da accertare su GitHub.
+
+Stato: HOLD fino alle evidenze della qualificazione e alla revisione indipendente.
