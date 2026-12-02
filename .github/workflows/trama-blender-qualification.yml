@@ -1,4 +1,4 @@
-name: TRAMA Blender Cumulative Qualification R1
+name: TRAMA Blender Cumulative Qualification R2
 'on':
   push:
     branches: [infra/acquisition-blender-01]
@@ -81,9 +81,44 @@ jobs:
               tree[name]=sha
           actual={str(p.relative_to(source)) for p in source.rglob('*') if p.is_file()}
           assert len(tree)==191 and actual==set(tree), (len(tree),len(actual), sorted(set(tree)-actual))
+          def blob_sha(data):
+              return hashlib.sha1(f'blob {len(data)}\0'.encode()+data).hexdigest()
+          def verify_blob(name,data,expected_sha):
+              if blob_sha(data)==expected_sha:
+                  return 'exact'
+              if name=='install/install.ps1' and expected_sha=='dc6639c08db994034942d5d699f9a0d35e2fbcb5':
+                  canonical=data.replace(b'\r\n',b'\n')
+                  if canonical!=data and b'\r' not in canonical and canonical.replace(b'\n',b'\r\n')==data and blob_sha(canonical)==expected_sha:
+                      return 'crlf-canonical'
+              raise ValueError(f'Git blob mismatch: {name}')
+          # Causal checks against the actual archived file, before executing any upstream script.
+          ps='install/install.ps1'
+          raw=(source/ps).read_bytes()
+          canonical=raw.replace(b'\r\n',b'\n')
+          expected_ps=tree[ps]
+          assert expected_ps=='dc6639c08db994034942d5d699f9a0d35e2fbcb5'
+          assert blob_sha(canonical)==expected_ps
+          crlf=canonical.replace(b'\n',b'\r\n')
+          assert blob_sha(crlf)!=expected_ps
+          assert verify_blob(ps,canonical,expected_ps)=='exact'
+          assert verify_blob(ps,crlf,expected_ps)=='crlf-canonical'
+          def rejects(name,data,sha):
+              try:
+                  verify_blob(name,data,sha)
+              except ValueError:
+                  return True
+              return False
+          assert rejects(ps,b'X'+crlf[1:],expected_ps)
+          assert rejects('other.ps1',crlf,expected_ps)
+          assert rejects(ps,crlf.replace(b'\r\n',b'\n',1),expected_ps)
+          assert rejects(ps,crlf,'0'*40)
+          records={}
           for name,sha in tree.items():
               b=(source/name).read_bytes()
-              assert hashlib.sha1(f'blob {len(b)}\0'.encode()+b).hexdigest()==sha,name
+              mode=verify_blob(name,b,sha)
+              records[name]={'mode':mode,'raw_sha':blob_sha(b),'expected_sha':sha}
+          (evidence/'source-integrity.json').write_text(json.dumps(records,indent=2))
+          print('CRLF causal checks passed; archived PowerShell mode:',records[ps]['mode'],'raw Git SHA:',records[ps]['raw_sha'])
           assert (source/'LICENSE').read_bytes()==(acquisition/'blender-skills-LICENSE.txt').read_bytes()
           tests=[]
           for p in sorted((source/'tests').glob('test_*.py')):
@@ -195,7 +230,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: TRAMA-BLENDER-QUALIFICATION-01-R1
+          name: TRAMA-BLENDER-QUALIFICATION-01-R2
           path: ${{ runner.temp }}/blender-qual/evidence/
           if-no-files-found: error
           retention-days: 7

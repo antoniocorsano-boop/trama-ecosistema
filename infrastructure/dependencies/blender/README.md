@@ -27,3 +27,13 @@ Acquisizione precedente: run 46811842621, artefatto 15570553275, 391606634 byte,
 Una sola esecuzione infrastrutturale di qualificazione, con riuso dell'artefatto esistente, senza nuovo download dalla distribuzione originaria. Controlli di integrità, 191 blob Git, inventario di 79 prove, esiti individuali e risorsa GLB dimostrativa. Eventuali skip grafici non sono PASS. Nessuna pubblicazione produttiva, fusione o rilancio automatico. Il terminale locale restituisce ClientError prima dell'esecuzione; prove locali non eseguite. Verifica statica del testo della procedura mediante connettore, sintassi effettiva da accertare su GitHub.
 
 Stato: HOLD fino alle evidenze della qualificazione e alla revisione indipendente.
+
+## R2 — Correzione causale del controllo di integrità
+
+R1: run 46813136802, FAIL durante la verifica di install/install.ps1 (AssertionError). Archivio acquisito integro; nessuna prova Blender eseguita. Evidenza R1 conservata in Libreria: libfile_64c94ed5c4788191b3f025886722db92.
+
+La regola originale .gitattributes impone CRLF ai file PowerShell; git archive applica la conversione verso il formato di lavoro. Prototipo causale via connettore: 8/8 controlli superati, con blob originale dc6639c08db994034942d5d699f9a0d35e2fbcb5 e variante CRLF 525f1fcd7ff5e8609f89d4df8a4d5ef4901c15ac. La conferma sul file contenuto nell'archivio rimane obbligatoria.
+
+R2 verifica l'impronta esatta oppure, esclusivamente per install/install.ps1 e per l'impronta originale congelata, la trasformazione reversibile CRLF/LF. Respinge contenuti alterati, terminazioni miste e altri percorsi. Produce il registro delle impronte effettive di tutti i 191 file. Controlli causali aggiunti prima dell'esecuzione di Blender; nessuna modifica al motore, all'archivio o alle prove originarie. Nessuna nuova acquisizione.
+
+Autorizzazione utente: procedere con R2. Terminale locale ancora indisponibile (ClientError); verifiche esecutive della patch da acquisire su GitHub. Non equivale a PASS. Nessuna fusione in main o rilascio produttivo.
