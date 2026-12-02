@@ -37,3 +37,11 @@ La regola originale .gitattributes impone CRLF ai file PowerShell; git archive a
 R2 verifica l'impronta esatta oppure, esclusivamente per install/install.ps1 e per l'impronta originale congelata, la trasformazione reversibile CRLF/LF. Respinge contenuti alterati, terminazioni miste e altri percorsi. Produce il registro delle impronte effettive di tutti i 191 file. Controlli causali aggiunti prima dell'esecuzione di Blender; nessuna modifica al motore, all'archivio o alle prove originarie. Nessuna nuova acquisizione.
 
 Autorizzazione utente: procedere con R2. Terminale locale ancora indisponibile (ClientError); verifiche esecutive della patch da acquisire su GitHub. Non equivale a PASS. Nessuna fusione in main o rilascio produttivo.
+
+## R2 conclusa — R3 qualificazione grafica residua
+
+R2: run 46813897038, SUCCESS; commit 5ac1b7f5c997c418575a95e1fde28c1a431cf746. 191/191 blob Git verificati, 6/6 impronte di acquisizione, causa CRLF confermata sul file archiviato. Blender 5.2.3 LTS avviato. Suite originale: 74 PASS, 0 FAIL, 5 SKIP. Risorsa dimostrativa GLB: round-trip 9 mesh PASS. Evidenze conservate in Libreria: libfile_f6858cad43ac8191963033fb4595fabc (artefatto 15572079496).
+
+R3: riuso artefatto immutabile 15570553275 e controllo integrità R2 invariato; esecutore Ubuntu standard, Mesa/LLVMpipe e Xvfb (finestra virtuale). Installazione dei soli pacchetti grafici di distribuzione. Esecuzione mirata delle cinque prove originali non eseguite in R2; divieto di contabilizzare SKIP come PASS. Ogni prova ha un registro separato, limite temporale e controllo di identità e riepilogo. Non si ripetono le 74 prove R2. Nessuna modifica ai sorgenti originali o a main, nessun servizio a pagamento. L'esecuzione grafica software non certifica prestazioni GPU reali o smartphone. Il terminale locale non è disponibile; la verifica esecutiva della procedura avviene su GitHub.
+
+Condizioni residue separate: collaudo del caricamento GLB nel visualizzatore Atlas e su smartphone reale; revisione indipendente del candidato e del fascicolo. Non dichiarare ammissione produttiva senza evidenze.

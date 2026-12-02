@@ -1,4 +1,4 @@
-name: TRAMA Blender Cumulative Qualification R2
+name: TRAMA Blender Graphics Qualification R3
 'on':
   push:
     branches: [infra/acquisition-blender-01]
@@ -14,7 +14,7 @@ jobs:
   qualify:
     if: github.repository == 'antoniocorsano-boop/trama-ecosistema' && github.run_attempt == 1 && github.event.deleted == false
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - name: Recover immutable acquisition artifact
         env:
@@ -138,99 +138,78 @@ jobs:
           cp acquisition/SHA256SUMS acquisition/PROVENANCE.txt acquisition/upstream-git-tree.txt evidence/
           "$PWD/engine/blender-5.2.3-linux-x64/blender" --version | tee evidence/blender-version.txt
           grep -Eq '^Blender 5\.2\.3([[:space:]]|$)' evidence/blender-version.txt
-      - name: Run upstream tests and reject false positives
-        id: suite
+      - name: Prepare software graphics and virtual display
         if: steps.restore.outcome == 'success'
         shell: bash
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/blender-qual"
           mkdir -p isolated-home
-          export BLENDER_EXE="$PWD/engine/blender-5.2.3-linux-x64/blender"
-          export BAS_SKIP_GPU=1
-          export HOME="$PWD/isolated-home"
-          set +e
-          env -i PATH="$PATH" HOME="$HOME" BLENDER_EXE="$BLENDER_EXE" BAS_SKIP_GPU=1 PYTHONUNBUFFERED=1 python3 sources/blender-skills/tools/run_tests.py 2>&1 | tee evidence/upstream-tests.log
-          status=${PIPESTATUS[0]}
-          set -e
-          printf '%s\n' "$status" > evidence/upstream-exit-code.txt
-          python3 - "$status" <<'PY'
-          import collections,json,pathlib,re,sys
-          p=pathlib.Path('evidence')
-          expected=set(json.loads((p/'expected-tests.json').read_text()))
-          log=(p/'upstream-tests.log').read_text(errors='replace')
-          rows=re.findall(r'^(PASS|FAIL|SKIP) (test_\w+::test_\w+)(?:\s|$)',log,re.M)
-          counts=collections.Counter(n for s,n in rows)
-          result=collections.Counter(s for s,n in rows)
-          missing=sorted(expected-set(counts)); extra=sorted(set(counts)-expected)
-          duplicate=sorted(n for n,v in counts.items() if v!=1)
-          summaries=re.findall(r'^(\d+) passed, (\d+) failed, (\d+) skipped\s*$',log,re.M)
-          consistent=len(summaries)==1 and tuple(map(int,summaries[0]))==(result['PASS'],result['FAIL'],result['SKIP'])
-          valid=not (missing or extra or duplicate) and consistent and len(rows)==79
-          report=dict(counts=dict(result),missing=missing,extra=extra,duplicate=duplicate,valid=valid,exit_code=int(sys.argv[1]),skipped=[n for s,n in rows if s=='SKIP'])
-          (p/'suite-result.json').write_text(json.dumps(report,indent=2))
-          print(json.dumps(report))
-          if not valid or result['FAIL'] or int(sys.argv[1]) or not result['PASS']:
-              sys.exit(1)
-          PY
-      - name: Produce and verify experimental rural GLB with upstream exporter
-        if: always() && steps.restore.outcome == 'success'
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends xvfb xauth mesa-utils libgl1-mesa-dri libegl-mesa0 mesa-vulkan-drivers
+          export LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe
+          xvfb-run -a -s '-screen 0 1280x1024x24 +extension GLX -nolisten tcp' glxinfo -B | tee evidence/software-graphics.txt
+          grep -qi 'llvmpipe' evidence/software-graphics.txt
+      - name: Execute only five original outstanding tests
+        if: steps.restore.outcome == 'success'
         shell: bash
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/blender-qual"
-          cat > pilot.py <<'PY'
-          import bpy, json, pathlib, sys
-          root=pathlib.Path.cwd()
-          bpy.ops.wm.read_factory_settings(use_empty=True)
-          bpy.context.scene.unit_settings.system='METRIC'
-          bpy.context.scene.unit_settings.scale_length=1
-          def material(name,color):
-              m=bpy.data.materials.new(name);m.diffuse_color=(*color,1);m.use_nodes=True
-              m.node_tree.nodes.get('Principled BSDF').inputs['Base Color'].default_value=(*color,1)
-              return m
-          earth=material('M_Earth',(0.30,0.16,0.07));green=material('M_Crop',(0.21,0.46,0.13));stone=material('M_Stone',(0.65,0.59,0.46));roof=material('M_Roof',(0.45,0.13,0.07))
-          def cube(name,loc,dimensions,mat):
-              bpy.ops.mesh.primitive_cube_add(size=1,location=loc)
-              o=bpy.context.object;o.name=name;o.dimensions=dimensions
-              bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
-              o.data.materials.append(mat);return o
-          cube('SM_Field',(0,0,-0.1),(12,8,.2),earth)
-          for i in range(6):
-              cube(f'SM_Crop_Row_{i:02}',(-4.5+i*1.6,0,.15),(.8,6,.3),green)
-          cube('SM_Store',(7,0,1.3),(2,3,2.6),stone)
-          cube('SM_Store_Roof',(7,0,2.75),(2.3,3.3,.3),roof)
-          objects=[o for o in bpy.context.scene.objects if o.type=='MESH']
-          export=root/'sources/blender-skills/skills/blender-export-pipelines/scripts'
-          sys.path.insert(0,str(export))
-          import export_asset
-          res=export_asset.run(preset='gltf',objects=[o.name for o in objects],out=str(root/'evidence/dal-campo-alla-tavola.glb'))
-          (root/'evidence/pilot-export.json').write_text(json.dumps(res,indent=2))
-          assert res['ok']
-          bpy.ops.wm.read_factory_settings(use_empty=True)
-          assert bpy.ops.import_scene.gltf(filepath=str(root/'evidence/dal-campo-alla-tavola.glb'))=={'FINISHED'}
-          meshes=[o for o in bpy.context.scene.objects if o.type=='MESH']
-          assert len(meshes)==9,len(meshes)
-          print('PILOT ROUNDTRIP PASS',len(meshes))
-          PY
-          env -i PATH="$PATH" HOME="$PWD/isolated-home" "$PWD/engine/blender-5.2.3-linux-x64/blender" -b --factory-startup --disable-autoexec --python-exit-code 1 -P pilot.py 2>&1 | tee evidence/pilot.log
+          export BLENDER_EXE="$PWD/engine/blender-5.2.3-linux-x64/blender"
+          export HOME="$PWD/isolated-home"
+          export LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe
+          unset BAS_SKIP_GPU
+          cat > run-residual.sh <<'SH'
+          set -u
+          tests=(
+            'test_npr::test_toon_scene_lighting_eevee'
+            'test_qa::test_review_shots_renders_sheet'
+            'test_rendering::test_lookdev_turntable_and_studio'
+            'test_rendering::test_render_stills_cycles_eevee_workbench'
+            'test_video::test_track_camera_solves_in_ui_session'
+          )
+          for t in "${tests[@]}"; do
+            name="${t//::/--}"
+            set +e
+            timeout 420s python3 sources/blender-skills/tools/run_tests.py "$t" > "evidence/$name.log" 2>&1
+            rc=$?
+            set -e
+            printf '%s\n' "$rc" > "evidence/$name.exit"
+            cat "evidence/$name.log"
+          done
+          SH
+          xvfb-run -a -s '-screen 0 1280x1024x24 +extension GLX -nolisten tcp' env -u BAS_SKIP_GPU bash run-residual.sh
           python3 - <<'PY'
-          import json, pathlib, struct
-          p=pathlib.Path('evidence/dal-campo-alla-tavola.glb')
-          b=p.read_bytes()
-          magic,version,length=struct.unpack_from('<4sII',b)
-          n,kind=struct.unpack_from('<I4s',b,12)
-          assert magic==b'glTF' and version==2 and length==len(b) and kind==b'JSON'
-          j=json.loads(b[20:20+n])
-          assert len(j['meshes'])==9 and len(b)<2_000_000
-          assert not any('uri' in x for x in j.get('buffers',[])+j.get('images',[]))
-          pathlib.Path('evidence/pilot-contract.json').write_text(json.dumps(dict(bytes=len(b),meshes=len(j['meshes']),external_resources=False,roundtrip=True),indent=2))
+          import json, pathlib, re
+          p=pathlib.Path('evidence')
+          expected=[
+              'test_npr::test_toon_scene_lighting_eevee',
+              'test_qa::test_review_shots_renders_sheet',
+              'test_rendering::test_lookdev_turntable_and_studio',
+              'test_rendering::test_render_stills_cycles_eevee_workbench',
+              'test_video::test_track_camera_solves_in_ui_session',
+          ]
+          known=set(json.loads((p/'expected-tests.json').read_text()))
+          assert len(expected)==len(set(expected))==5 and set(expected)<=known
+          results=[]
+          for test in expected:
+              name=test.replace('::','--')
+              log=(p/(name+'.log')).read_text(errors='replace')
+              rc=int((p/(name+'.exit')).read_text())
+              rows=re.findall(r'^(PASS|FAIL|SKIP) (test_\w+::test_\w+)(?:\s|$)',log,re.M)
+              summaries=re.findall(r'^(\d+) passed, (\d+) failed, (\d+) skipped\s*$',log,re.M)
+              ok=rc==0 and rows==[('PASS',test)] and summaries==[('1','0','0')]
+              results.append(dict(test=test,exit_code=rc,rows=rows,summaries=summaries,pass_=ok))
+          (p/'residual-result.json').write_text(json.dumps(results,indent=2))
+          print(json.dumps(results))
+          assert all(r['pass_'] for r in results),'One or more residual original tests not qualified'
           PY
       - name: Preserve qualification evidence even on failure
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: TRAMA-BLENDER-QUALIFICATION-01-R2
+          name: TRAMA-BLENDER-QUALIFICATION-01-R3
           path: ${{ runner.temp }}/blender-qual/evidence/
           if-no-files-found: error
           retention-days: 7
