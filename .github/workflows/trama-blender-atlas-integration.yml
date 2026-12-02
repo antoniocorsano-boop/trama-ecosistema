@@ -1,4 +1,4 @@
-name: TRAMA Blender Atlas Touch Qualification R2
+name: TRAMA Blender Atlas Render Qualification R3
 'on':
   push:
     branches: [candidate/studio-atlas-blender-pilot-01]
@@ -14,59 +14,54 @@ jobs:
   qualify:
     if: github.repository == 'antoniocorsano-boop/trama-ecosistema' && github.run_attempt == 1 && github.event.deleted == false
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - name: Checkout isolated integration candidate
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
           ref: ${{ github.sha }}
-      - name: Recover and verify exact R1 browser evidence
+      - name: Recover immutable R2 evidence
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/atlas-blender-evidence"
           cd "$RUNNER_TEMP"
-          mkdir -p atlas-blender-evidence r1
-          curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location --connect-timeout 20 --max-time 120 --max-filesize 713253 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' 'https://api.github.com/repos/antoniocorsano-boop/trama-ecosistema/actions/artifacts/15572483075/zip' -o integration-r1.zip
-          test "$(stat -c %s integration-r1.zip)" = 713253
-          echo 'c9f0cc4ad1c230143b16735516142d15033096e124a05e984f51edba60356de9  integration-r1.zip' | sha256sum --strict -c - | tee atlas-blender-evidence/artifact-integrity.txt
-          unzip -p integration-r1.zip atlas-blender-mobile.html > r1/atlas-blender-mobile.html
-          unzip -p integration-r1.zip build.json > r1/build.json
-          unzip -p integration-r1.zip browser-results.json > r1/browser-results.json
-          python3 - <<'PY'
-          import hashlib,json,pathlib
-          p=pathlib.Path('r1')
-          build=json.loads((p/'build.json').read_text())
-          html=(p/'atlas-blender-mobile.html').read_bytes()
-          assert hashlib.sha256(html).hexdigest()==build['mobileSha256']
-          assert len(html)==build['mobileBytes']
-          assert build['studentAuthorized'] is False and build['publishable'] is False
-          results=json.loads((p/'browser-results.json').read_text())
-          assert sorted(r['width'] for r in results['results'] if r.get('passed'))==[320,390,844]
-          print('Prior browser profiles preserved; exact mobile HTML verified')
-          PY
-          cp r1/build.json r1/browser-results.json atlas-blender-evidence/
-      - name: Restore existing browser lock
+          curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location --connect-timeout 20 --max-time 120 --max-filesize 21656 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' 'https://api.github.com/repos/antoniocorsano-boop/trama-ecosistema/actions/artifacts/15572079496/zip' -o pilot-r2.zip
+          test "$(stat -c %s pilot-r2.zip)" = 21656
+          echo '2478fc2c5992d4ba8b20d743b7291a0f1dae41c8de53d500c0f78c120283d248  pilot-r2.zip' | sha256sum --strict -c - | tee atlas-blender-evidence/artifact-integrity.txt
+      - name: Restore exact locked Atlas dependencies
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
-      - name: Diagnose touch restore and qualify fixed capture geometry
+      - name: Install only from existing locks and check source
         shell: bash
         run: |
           set -euo pipefail
+          npm ci --ignore-scripts --prefix products/studio-atlas
           npm ci --ignore-scripts --prefix apps/gateway
-          node --check products/studio-atlas/scripts/qualify-blender-pilot-touch.mjs
+          node --version | tee "$RUNNER_TEMP/atlas-blender-evidence/node-version.txt"
+          npm --prefix products/studio-atlas run typecheck 2>&1 | tee "$RUNNER_TEMP/atlas-blender-evidence/typecheck.log"
+      - name: Build offline trial and real component browser harness
+        shell: bash
+        run: |
+          set -euo pipefail
+          node products/studio-atlas/scripts/build-blender-pilot-offline.mjs "$RUNNER_TEMP/atlas-blender-evidence" "$RUNNER_TEMP/pilot-r2.zip"
+      - name: Qualify exact camera and framebuffer restoration
+        shell: bash
+        run: |
+          set -euo pipefail
           chrome="$(command -v google-chrome || command -v google-chrome-stable)"
+          test -x "$chrome"
           "$chrome" --version | tee "$RUNNER_TEMP/atlas-blender-evidence/browser-version.txt"
-          node products/studio-atlas/scripts/qualify-blender-pilot-touch.mjs "$RUNNER_TEMP/r1" "$RUNNER_TEMP/atlas-blender-evidence" "$chrome" 2>&1 | tee "$RUNNER_TEMP/atlas-blender-evidence/touch.log"
-          cp "$RUNNER_TEMP/r1/atlas-blender-mobile.html" "$RUNNER_TEMP/atlas-blender-evidence/"
+          node products/studio-atlas/scripts/qualify-blender-pilot-render.mjs "$RUNNER_TEMP/atlas-blender-evidence" "$RUNNER_TEMP/pilot-r2.zip" "$chrome" 2>&1 | tee "$RUNNER_TEMP/atlas-blender-evidence/render.log"
       - name: Preserve evidence and offline phone trial
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: TRAMA-BLENDER-ATLAS-INTEGRATION-01-R2
+          name: TRAMA-BLENDER-ATLAS-INTEGRATION-01-R3
           path: ${{ runner.temp }}/atlas-blender-evidence/
           if-no-files-found: error
           retention-days: 7

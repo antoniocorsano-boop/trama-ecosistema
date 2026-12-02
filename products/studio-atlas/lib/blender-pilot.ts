@@ -84,11 +84,11 @@ export async function mountBlenderPilot(host:HTMLElement,bytes:Uint8Array,signal
       triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;
     }
   });
-  let renderer:THREE.WebGLRenderer|undefined,observer:ResizeObserver|undefined,disposed=false,orbit=0,frame=0;
+  let renderer:THREE.WebGLRenderer|undefined,observer:ResizeObserver|undefined,disposed=false,orbit=0,frame=0,paintFrame=0,sequence=0;
   let cancelBenchmark:(()=>void)|undefined;
   const canvas=document.createElement("canvas");
   const dispose=()=>{
-    if(disposed)return;disposed=true;observer?.disconnect();cancelAnimationFrame(frame);cancelBenchmark?.();
+    if(disposed)return;disposed=true;observer?.disconnect();cancelAnimationFrame(frame);cancelAnimationFrame(paintFrame);cancelBenchmark?.();
     geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());
     renderer?.dispose();renderer?.forceContextLoss();canvas.remove();
     signal.removeEventListener("abort",dispose);
@@ -96,9 +96,9 @@ export async function mountBlenderPilot(host:HTMLElement,bytes:Uint8Array,signal
   try{
     check(!signal.aborted,"Prova annullata");
     check(meshes===9 && triangles>0 && triangles<=10000,"Bilancio geometrico non conforme");
-    const context=canvas.getContext("webgl",{alpha:false,antialias:true,powerPreference:"low-power"});
+    const context=canvas.getContext("webgl",{alpha:false,antialias:true,preserveDrawingBuffer:true,powerPreference:"low-power"});
     check(context,"WebGL non disponibile");
-    renderer=new THREE.WebGLRenderer({canvas,context,alpha:false,antialias:true,powerPreference:"low-power"});
+    renderer=new THREE.WebGLRenderer({canvas,context,alpha:false,antialias:true,preserveDrawingBuffer:true,powerPreference:"low-power"});
     renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
     renderer.outputEncoding=THREE.sRGBEncoding;
     scene.background=new THREE.Color(0xe4ebe2);
@@ -110,15 +110,28 @@ export async function mountBlenderPilot(host:HTMLElement,bytes:Uint8Array,signal
     canvas.setAttribute("role","img");canvas.setAttribute("aria-label","Modello rurale tridimensionale");
     canvas.style.width="100%";canvas.style.height="100%";canvas.style.display="block";canvas.style.touchAction="none";
     host.appendChild(canvas);
-    const draw=()=>{
+    // Keep the pilot framebuffer available for exact image comparison.
+    // Present interaction changes at a browser animation frame, not inside a pointer event.
+    const paint=()=>{
       if(disposed||!renderer)return;
       camera.position.set(center.x+Math.sin(orbit+0.65)*radius*1.35,center.y+radius*0.8,center.z+Math.cos(orbit+0.65)*radius*1.35);
-      camera.lookAt(center);renderer.render(scene,camera);
+      camera.lookAt(center);
+      camera.updateMatrixWorld(true);
+      renderer.render(scene,camera);
+      canvas.dataset.pilotFrame=JSON.stringify({
+        sequence:++sequence,orbit,view:camera.matrixWorldInverse.toArray(),
+        projection:camera.projectionMatrix.toArray(),
+        width:canvas.width,height:canvas.height,
+      });
+    };
+    const draw=()=>{
+      if(disposed||paintFrame)return;
+      paintFrame=requestAnimationFrame(()=>{paintFrame=0;paint();});
     };
     const resize=()=>{if(disposed||!renderer)return;const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();draw();};
     observer=new ResizeObserver(resize);observer.observe(host);resize();
     let pointer:number|null=null;
-    const rotate=(delta:number)=>{orbit+=delta;draw();};
+    const rotate=(delta:number)=>{if(disposed)return;orbit+=delta;draw();};
     canvas.addEventListener("pointerdown",e=>{pointer=e.clientX;canvas.setPointerCapture(e.pointerId);});
     canvas.addEventListener("pointermove",e=>{if(pointer!==null){const d=e.clientX-pointer;pointer=e.clientX;rotate(d*.004);}});
     for(const name of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(name,()=>{pointer=null;});
@@ -130,9 +143,9 @@ export async function mountBlenderPilot(host:HTMLElement,bytes:Uint8Array,signal
       cancelBenchmark=()=>reject(new Error("Misura interrotta"));
       const tick=(time:number)=>{
         if(disposed)return;
-        if(last)samples.push(time-last);last=time;rotate(.02);
+        if(last)samples.push(time-last);last=time;orbit+=.02;paint();
         if(samples.length<120){frame=requestAnimationFrame(tick);return;}
-        cancelBenchmark=undefined;orbit=0;draw();samples.sort((a,b)=>a-b);
+        cancelBenchmark=undefined;orbit=0;paint();samples.sort((a,b)=>a-b);
         resolve({frames:samples.length,medianMs:samples[59],p95Ms:samples[113]});
       };frame=requestAnimationFrame(tick);
     });
