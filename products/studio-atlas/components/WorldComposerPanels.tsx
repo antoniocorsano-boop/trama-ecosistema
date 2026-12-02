@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { PathwayProject, PathwayScene, SceneWorldState } from "../lib/model";
 import { compareSceneWorld, worldPlaces } from "../lib/world-composer";
 import { AwcTechnicalEvidencePanel } from "./AwcTechnicalEvidencePanel";
+import { BlenderPilotPreview } from "./BlenderPilotPreview";
 import { SceneVisualRecipeEditor } from "./SceneVisualRecipeEditor";
 import { DEFAULT_RECIPE, type SceneVisualRecipe } from "../lib/scene-visual-recipe";
 
@@ -75,6 +76,7 @@ export function WorldDesignOverview({ project }: { project: PathwayProject }) {
           {" "}La scelta di confronto non viene salvata né modifica la produzione esistente.
         </p>
       </fieldset>
+      {representation === "3D" && <BlenderPilotPreview />}
     </section>
   );
 }
