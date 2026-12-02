@@ -15,3 +15,9 @@ Un'unica procedura GitHub autorizzata per il candidato isolato: ripristino dai l
 1. Acquisire esito browser, distinguendo il banco componenti dal collaudo completo della beta.
 2. Verificare su smartphone fisico la pagina autonoma (apertura, trascinamento, ripristino, misura e assenza di errori); non usare l'emulazione come sostituto.
 3. Revisione indipendente Codex sul commit esatto dopo qualificazione. Nessuna approvazione autogenerata. Ammissione produttiva HOLD. La pagina offline è dimostrativa, non autorizzata agli studenti.
+
+## R2 — diagnosi circoscritta del ripristino tattile
+
+R1: run 46816187232. Typecheck PASS; regressioni 335 PASS, 1 SKIP; tre profili browser PASS; confronto esatto dopo reset tattile FAIL alla riga 67. Artefatto immutabile 15572483075, SHA-256 c9f0cc4ad1c230143b16735516142d15033096e124a05e984f51edba60356de9, conservato in Libreria libfile_81b8d0df909881918da2034e3f9bfc43.
+
+Ipotesi da verificare: differente geometria di cattura dopo lo scorrimento automatico durante l'interazione. R2 conserva esattamente il codice applicativo e la pagina HTML già prodotta; verifica identità dell'artefatto e recupera le evidenze valide. Confronta catture non normalizzate e catture con geometria fissata, con DPR 1 e 2, controllo negativo della rotazione, stato orbitale azzerato, uguaglianza esatta delle immagini, misurazione 120 fotogrammi e chiusura del modello. Se il difetto permane, HOLD senza degradare i criteri. Non si dichiara la causa certa finché non osservata. Nessuna nuova compilazione di Blender o ripetizione delle regressioni valide. Terminale locale ClientError; verifica esecutiva via GitHub. Collaudo fisico e revisione Codex rimangono obbligatori.
