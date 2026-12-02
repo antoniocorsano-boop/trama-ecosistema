@@ -6,6 +6,8 @@ import net from "node:net";
 import {resolve,join} from "node:path";
 import {pathToFileURL} from "node:url";
 import assert from "node:assert/strict";
+import sharp from "sharp";
+import {viewportCrop} from "./canvas-viewport-capture.mjs";
 const studio=resolve(import.meta.dirname,"..");
 const {chromium}=createRequire(resolve(studio,"../../apps/gateway/package.json"))("@playwright/test");
 const dir=resolve(process.argv[2]),archive=resolve(process.argv[3]),exe=process.argv[4];
@@ -25,7 +27,7 @@ child.once("error",e=>{startupError=e;});
 const closed=new Promise(r=>child.once("close",r));
 child.stdout.on("data",v=>logs+=v);child.stderr.on("data",v=>logs+=v);
 let browser;
-const report={schema:"atlas.blender.closeout/v1",studentAuthorized:false,publishable:false,realDeviceQualified:false,independentReview:false,profiles:[],offline:[]};
+const report={schema:"atlas.blender.closeout/v1",studentAuthorized:false,publishable:false,realDeviceQualified:false,independentReview:false,profiles:[],offline:[],failures:[]};
 const save=()=>writeFileSync(join(dir,"closeout-results.json"),JSON.stringify(report,null,2));
 try{
   let started=false;
@@ -87,7 +89,7 @@ try{
         await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});await frames();
       }
       async function capture(label){
-        await canvas.evaluate(e=>e.scrollIntoView({block:"start",inline:"nearest",behavior:"instant"}));await frames();
+        await canvas.evaluate(e=>e.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"}));await frames();
         const f=await current();
         const sha=await canvas.evaluate(async c=>{
           const gl=c.getContext("webgl");if(!gl?.getContextAttributes()?.preserveDrawingBuffer)throw Error("Frame retention missing");
@@ -97,8 +99,30 @@ try{
           if(!varied)throw Error("Blank frame");
           return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",a)),x=>x.toString(16).padStart(2,"0")).join("");
         });
-        const shot=hash(await canvas.screenshot({path:join(dir,(offline?"offline":"beta")+"-"+width+"-"+dpr+"-"+label+".png")}));
-        return {f,sha,shot};
+        const readGeometry=()=>canvas.evaluate(e=>{
+          const r=e.getBoundingClientRect(),v=window.visualViewport;
+          if(!v)throw Error("Visual viewport unavailable");
+          const hit=[[.5,.5],[.1,.1],[.9,.1],[.1,.9],[.9,.9]].every(([x,y])=>document.elementFromPoint(r.left+r.width*x,r.top+r.height*y)===e);
+          return {x:r.x-v.offsetLeft,y:r.y-v.offsetTop,width:r.width,height:r.height,vw:v.width,vh:v.height,scale:v.scale,dpr:window.devicePixelRatio,hit};
+        });
+        const prefix=(offline?"offline":"beta")+"-"+width+"-"+dpr+"-"+label;
+        const before=await readGeometry();
+        const viewport=await page.screenshot({fullPage:false,scale:"device",path:join(dir,prefix+"-viewport.png")});
+        const after=await readGeometry(),afterFrame=await current();
+        const meta=await sharp(viewport).metadata();
+        writeFileSync(join(dir,prefix+"-geometry.json"),JSON.stringify({before,after,viewportWidth:meta.width,viewportHeight:meta.height,frame:f,afterFrame,framebufferSha256:sha},null,2));
+        assert.deepEqual(after,before,"Canvas geometry changed during viewport capture");
+        assert.equal(afterFrame.orbit,f.orbit,"Orbit changed during capture");
+        assert.deepEqual(afterFrame.view,f.view);
+        assert.deepEqual(afterFrame.projection,f.projection);
+        const crop=viewportCrop(before,meta.width,meta.height);
+        const png=await sharp(viewport).extract(crop).png().toBuffer();
+        const stats=await sharp(png).stats();
+        assert.ok(stats.channels.slice(0,3).some(c=>c.min<c.max),"Uniform canvas screenshot");
+        writeFileSync(join(dir,prefix+".png"),png);
+        const shot=hash(png);
+        writeFileSync(join(dir,prefix+"-geometry.json"),JSON.stringify({before,after,crop,viewportWidth:meta.width,viewportHeight:meta.height,frame:f,afterFrame,framebufferSha256:sha,shotSha256:shot},null,2));
+        return {f,sha,shot,crop};
       }
       await page.evaluate(()=>{
         document.addEventListener("click",e=>{const b=e.target instanceof Element?e.target.closest("button"):null;if(b?.textContent?.trim()==="Ripristina inquadratura")window.__pilotResetClick={trusted:e.isTrusted,pointerType:e.pointerType};},true);
@@ -110,12 +134,12 @@ try{
         await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:p.x+delta,y:p.y,id:0}]});await frames();
       }
       await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});await frames();
-      const rotated=await capture("rotated");assert.notEqual(rotated.f.orbit,0);assert.notEqual(rotated.sha,first.sha);assert.notEqual(rotated.shot,first.shot);
+      const rotated=await capture("rotated");assert.notEqual(rotated.f.orbit,0);assert.notEqual(rotated.sha,first.sha);assert.equal(rotated.crop.width,first.crop.width);assert.equal(rotated.crop.height,first.crop.height);assert.notEqual(rotated.shot,first.shot);
       await touch(page.getByRole("button",{name:"Ripristina inquadratura"}));
       await page.waitForFunction(seq=>{const f=JSON.parse(document.querySelector("canvas[data-pilot-frame]").getAttribute("data-pilot-frame"));return f.sequence>seq&&f.orbit===0;},rotated.f.sequence,{timeout:10000});
       const resetEvent=await page.evaluate(()=>window.__pilotResetClick);assert.equal(resetEvent?.trusted,true);assert.equal(resetEvent?.pointerType,"touch");
       const restored=await capture("restored");
-      assert.deepEqual(restored.f.view,first.f.view);assert.deepEqual(restored.f.projection,first.f.projection);assert.equal(restored.sha,first.sha);assert.equal(restored.shot,first.shot);
+      assert.deepEqual(restored.f.view,first.f.view);assert.deepEqual(restored.f.projection,first.f.projection);assert.equal(restored.sha,first.sha);assert.equal(restored.crop.width,first.crop.width);assert.equal(restored.crop.height,first.crop.height);assert.equal(restored.shot,first.shot);
       await touch(page.getByRole("button",{name:"Misura 120 fotogrammi"}));
       await page.locator("[data-pilot-benchmark]").waitFor({timeout:120000});
       const timing=JSON.parse(await page.locator("[data-pilot-benchmark]").getAttribute("data-pilot-benchmark"));
@@ -136,8 +160,17 @@ try{
       (offline?report.offline:report.profiles).push(result);save();console.log(JSON.stringify(result));
     }finally{await context.close();}
   }
-  for(const width of [320,390,844])await exercise({width,dpr:2,offline:false});
-  for(const dpr of [1,2])await exercise({width:390,dpr,offline:true});
+  const profiles=[...([320,390,844].map(width=>({width,dpr:2,offline:false}))),...([1,2].map(dpr=>({width:390,dpr,offline:true})))];
+  for(const profile of profiles){
+    try{await exercise(profile);}
+    catch(error){
+      const message=String(error?.message||error).split(password).join("[redacted]").split(digest).join("[redacted]").split(auth).join("[redacted]");
+      report.failures.push({...profile,message});save();
+      console.error(JSON.stringify({...profile,passed:false,message}));
+    }
+  }
+  if(report.failures.length){report.status="FAIL_PROTECTED_BETA_GLTF_OR_OFFLINE_BROWSER";throw Error("Failed profiles: "+report.failures.length+"/"+profiles.length);}
+  assert.equal(report.profiles.length,3);assert.equal(report.offline.length,2);
   report.status="PASS_PROTECTED_BETA_GLTF_AND_OFFLINE_BROWSER";
 }finally{
   save();if(browser)await browser.close();

@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {viewportCrop} from './canvas-viewport-capture.mjs';
+const base={x:28.796875,y:323,width:262.390625,height:198.28125,vw:320,vh:844,scale:1,dpr:2,hit:true};
+test('320 DPR2: crop is in the scrolled visual viewport, not at document origin',()=>assert.deepEqual(viewportCrop(base,640,1688),{left:58,top:646,width:524,height:396}));
+test('DPR1 and fractional CSS pixels',()=>assert.deepEqual(viewportCrop({x:35.09375,y:301,width:319.796875,height:241.671875,vw:390,vh:844,scale:1,dpr:1,hit:true},390,844),{left:36,top:301,width:318,height:241}));
+test('DPR2 at 390',()=>assert.deepEqual(viewportCrop({x:35.09375,y:301,width:319.796875,height:241.671875,vw:390,vh:844,scale:1,dpr:2,hit:true},780,1688),{left:71,top:602,width:638,height:483}));
+test('wide mobile profile',()=>assert.deepEqual(viewportCrop({x:75.953125,y:160,width:692.078125,height:523.015625,vw:844,vh:844,scale:1,dpr:2,hit:true},1688,1688),{left:152,top:320,width:1384,height:1046}));
+test('rejects CSS-scaled or full-page screenshots',()=>{assert.throws(()=>viewportCrop(base,320,844));assert.throws(()=>viewportCrop(base,640,3000));});
+test('rejects occlusion, partial visibility, wrong scale and non-finite bounds',()=>{for(const g of [{hit:false},{x:-1},{y:800},{scale:2},{width:NaN},{width:0}])assert.throws(()=>viewportCrop({...base,...g},640,1688));});
+test('does not silently clip fractional out-of-viewport canvas',()=>assert.throws(()=>viewportCrop({...base,x:320-base.width+0.001},640,1688)));

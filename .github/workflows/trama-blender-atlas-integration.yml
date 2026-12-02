@@ -1,4 +1,4 @@
-name: TRAMA Blender Atlas Closeout 01
+name: TRAMA Blender Atlas Closeout 02
 'on':
   push:
     branches: [candidate/studio-atlas-blender-pilot-01]
@@ -66,8 +66,9 @@ jobs:
           NEXT_TELEMETRY_DISABLED: '1'
         run: |
           set -euo pipefail
-          npm ci --ignore-scripts --prefix products/studio-atlas
-          npm ci --ignore-scripts --prefix apps/gateway
+          npm ci --ignore-scripts --no-audit --prefix products/studio-atlas
+          npm ci --ignore-scripts --no-audit --prefix apps/gateway
+          node --test products/studio-atlas/scripts/canvas-viewport-capture.test.mjs products/studio-atlas/scripts/audit-summary.test.mjs 2>&1 | tee "$RUNNER_TEMP/atlas-blender-evidence/closeout-unit-tests.log"
           node --check products/studio-atlas/scripts/qualify-blender-pilot-closeout.mjs
           npm --prefix products/studio-atlas run build 2>&1 | tee "$RUNNER_TEMP/atlas-blender-evidence/production-build.log"
           npm --prefix products/studio-atlas run test:pwa 2>&1 | tee "$RUNNER_TEMP/atlas-blender-evidence/pwa.log"
@@ -80,6 +81,12 @@ jobs:
           test -x "$chrome"
           "$chrome" --version | tee "$RUNNER_TEMP/atlas-blender-evidence/browser-version.txt"
           node products/studio-atlas/scripts/qualify-blender-pilot-closeout.mjs "$RUNNER_TEMP/atlas-blender-evidence" "$RUNNER_TEMP/pilot-r2.zip" "$chrome" 2>&1 | tee "$RUNNER_TEMP/atlas-blender-evidence/closeout.log"
+      - name: Acquire detailed dependency audit and enforce high-critical gate
+        if: always() && !cancelled()
+        shell: bash
+        run: |
+          set -euo pipefail
+          node products/studio-atlas/scripts/qualify-dependency-audit.mjs "$RUNNER_TEMP/atlas-blender-evidence" 2>&1 | tee "$RUNNER_TEMP/atlas-blender-evidence/audit.log"
       - name: Add physical device instructions
         if: always()
         shell: bash
@@ -90,7 +97,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: TRAMA-BLENDER-ATLAS-CLOSEOUT-01
+          name: TRAMA-BLENDER-ATLAS-CLOSEOUT-02
           path: ${{ runner.temp }}/atlas-blender-evidence/
           if-no-files-found: error
           retention-days: 7
