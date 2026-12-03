@@ -34,7 +34,8 @@ async function buildSnapshot(
     pathwayId: project.projectId,
     version: `0.1.0-preview.${project.revision}`,
     title: project.title,
-    description: project.idea,
+    // The authoring brief is private. Atlas requires a non-empty description.
+    description: "Percorso didattico",
     runtimeAuthorized: false,
     studentAuthorized: false,
     scenes: project.scenes.map(({illustration,...scene}) => {void illustration;return structuredClone(withoutVisualRecipe(scene));}),

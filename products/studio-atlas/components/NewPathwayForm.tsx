@@ -8,9 +8,11 @@ import { ExperienceGallery } from "./ExperienceGallery";
 import { EMPTY_STORY, EMPTY_WORLD, type ExperienceGrammar, type PathwayProject } from "../lib/model";
 import { AuthoringProfileField } from "./AuthoringProfileField";
 import { AuthoringCatalog } from "./AuthoringCatalog";
+import { OLIVE_TOPIC } from "../lib/olive-lesson";
+import { PENCIL_TOPIC } from "../lib/pencil-lesson";
 import type { AuthoringSelection } from "../lib/authoring-catalog";
 
-export function NewPathwayForm({ startInComposition = false }: { startInComposition?: boolean }) {
+export function NewPathwayForm({ startInComposition = false, lessonEntry = false }: { startInComposition?: boolean; lessonEntry?: boolean }) {
   const router = useRouter();
   const [title, setTitle] = useState("");
   const [idea, setIdea] = useState("");
@@ -27,7 +29,7 @@ export function NewPathwayForm({ startInComposition = false }: { startInComposit
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!idea.trim() || savingRef.current) return;
-    if (stage === "idea" && !startInComposition) {
+    if (stage === "idea" && !startInComposition && !lessonEntry) {
       setStage("forms");
       return;
     }
@@ -35,9 +37,9 @@ export function NewPathwayForm({ startInComposition = false }: { startInComposit
     setSaving(true);
     setError(false);
     try {
-      const project = createProject({ title: title.trim() || "Nuovo percorso", idea, ageBand,
+      const project = createProject({ title: title.trim() || (lessonEntry ? idea.trim().slice(0,120) : "Nuovo percorso"), idea, ageBand,
         experience: { grammar, rationale: "" }, authoringComplexity: complexity, authoringSelection:selection });
-      router.push(`/percorso/${project.projectId}${startInComposition ? "?modalita=COMPOSITION" : ""}`);
+      router.push(lessonEntry ? `/lezione/${project.projectId}` : `/percorso/${project.projectId}${startInComposition ? "?modalita=COMPOSITION" : ""}`);
     } catch {
       savingRef.current = false;
       setSaving(false);
@@ -49,16 +51,18 @@ export function NewPathwayForm({ startInComposition = false }: { startInComposit
     <main className={`studio-shell studio-intent ${stage==="idea"?"narrow":"illustrated-intent"}`}>
       <nav className="back-nav"><Link href="/">← Studio Atlas</Link></nav>
       <header className="form-heading">
-        <p className="eyebrow">{startInComposition ? "Composizione" : `Nuovo percorso · ${stage === "idea" ? "1 di 2" : "2 di 2"}`}</p>
-        <h1>{stage === "idea" ? "Che cosa vuoi far scoprire?" : "Come vuoi sviluppare l’argomento?"}</h1>
-        <p>{stage === "idea" ? "Descrivi ciò che gli studenti dovrebbero comprendere o sperimentare." : "Scegli una forma di progettazione. Potrai cambiarla nell’officina."}</p>
+        <p className="eyebrow">{lessonEntry ? "Nuova lezione" : startInComposition ? "Composizione" : `Nuovo percorso · ${stage === "idea" ? "1 di 2" : "2 di 2"}`}</p>
+        <h1>{lessonEntry ? "Da quale argomento parti?" : stage === "idea" ? "Che cosa vuoi far scoprire?" : "Come vuoi sviluppare l’argomento?"}</h1>
+        <p>{lessonEntry ? "Dai un nome al lavoro. Potrai prepararlo anche senza scegliere prima una modalità." : stage === "idea" ? "Descrivi ciò che gli studenti dovrebbero comprendere o sperimentare." : "Scegli una forma di progettazione. Potrai cambiarla nell’officina."}</p>
       </header>
       <form className="seed-form" onSubmit={submit}>
         {stage === "idea" ? <>
-          <label><span>L’idea</span>
+          <label><span>{lessonEntry ? "Argomento" : "L’idea"}</span>
             <textarea value={idea} onChange={e => setIdea(e.target.value)} rows={4} required
               placeholder="Per esempio: comprendere i sensori e i sistemi di automazione…" />
           </label>
+          {lessonEntry && <button className="quiet-action" type="button" onClick={()=>{setIdea(PENCIL_TOPIC);setTitle(PENCIL_TOPIC);setAgeBand("lower-secondary");}}>Usa l’esempio della 1ª A · Matita e materiali</button>}
+          {lessonEntry && <button className="quiet-action" type="button" onClick={()=>{setIdea(OLIVE_TOPIC);setTitle("2C · "+OLIVE_TOPIC);setAgeBand("lower-secondary");}}>Usa l’esempio della 2C · Olio dell’Ufita</button>}
           <label><span>Per chi?</span>
             <select value={ageBand} onChange={e => setAgeBand(e.target.value as PathwayProject["ageBand"])}>
               <option value="later-primary">Primaria · ultimi anni</option>
@@ -70,9 +74,9 @@ export function NewPathwayForm({ startInComposition = false }: { startInComposit
             <input value={title} onChange={e => setTitle(e.target.value)} placeholder="Es. Museo Zero" />
           </label>
           <button className="primary-action" type="submit" disabled={!idea.trim() || saving}>
-            {startInComposition ? (saving ? "Salvataggio…" : "Apri il banco Composizione") : "Esplora le possibilità"}
+            {lessonEntry ? (saving ? "Salvataggio…" : "Crea lezione") : startInComposition ? (saving ? "Salvataggio…" : "Apri il banco Composizione") : "Esplora le possibilità"}
           </button>
-          {startInComposition && error && <p role="alert">Non è stato possibile salvare la bozza su questo dispositivo. Riprova.</p>}
+          {(startInComposition || lessonEntry) && error && <p role="alert">Non è stato possibile salvare la bozza su questo dispositivo. Riprova.</p>}
         </> : <>
           <p className="intent-summary">{idea}</p>
           <ExperienceGallery idea={idea} grammar={grammar} onChange={setGrammar} />

@@ -1,13 +1,13 @@
 "use client";
 import {useEffect,useId,useState} from "react";
 import {canonicalDraft,composeDidacticDraft,reviseSection,type Config,type Draft,type ResourceKind} from "../lib/didactic-draft";
-import {defaultDidacticConfig,MATERIAL_CHOICES,sourceForIdea} from "../lib/didactic-content-candidates";
-import {DURATION_CHOICES,SUPPORT_CHOICES} from "../lib/didactic-content-variants";
+import {defaultDidacticConfig,MATERIAL_CHOICES,sourceForIdea,lessonDurations} from "../lib/didactic-content-candidates";
+import {SUPPORT_CHOICES} from "../lib/didactic-content-variants";
 import {readDidacticDraft,saveDidacticDraft} from "../lib/didactic-draft-local";
 import {getProject} from "../lib/store";
 import type {PathwayProject} from "../lib/model";
 
-export function DidacticDraftPanel({project,onGoToProduction}:{project:PathwayProject;onGoToProduction:()=>void}){
+export function DidacticDraftPanel({project,onGoToProduction,onSaved,lessonFlow=false}:{project:PathwayProject;onGoToProduction:()=>void;onSaved?:(draft:Draft)=>void;lessonFlow?:boolean}){
  const [saved,setSaved]=useState<Draft|null>(null);
  const [config,setConfig]=useState<Config>(()=>defaultDidacticConfig(project.idea));
  const [ready,setReady]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
@@ -20,7 +20,7 @@ export function DidacticDraftPanel({project,onGoToProduction}:{project:PathwayPr
  const unsupportedMaterials=config.requestedResourceKinds.filter(k=>!availableKinds.has(k));
  const configChanged=!!saved&&JSON.stringify(config)!==JSON.stringify(saved.config);
  function fail(e:unknown){const message=e instanceof Error?e.message:"";setError(message.includes("CONFLICT")?"Il percorso o la bozza è cambiato. Ricarica la pagina prima di proseguire.":message.includes("TIMING_MISMATCH")?"La durata non è coerente con la fonte candidata.": "Composizione o salvataggio non riusciti. La bozza precedente è conservata.");}
- function persist(next:Draft){const latest=getProject(project.projectId);if(!latest||latest.revision!==project.revision)throw Error("PROJECT_REVISION_CONFLICT");saveDidacticDraft(localStorage,next,latest,saved);setSaved(next);setEditing(null);setNotice("Bozza didattica salvata su questo dispositivo.");}
+ function persist(next:Draft){const latest=getProject(project.projectId);if(!latest||latest.revision!==project.revision)throw Error("PROJECT_REVISION_CONFLICT");saveDidacticDraft(localStorage,next,latest,saved);setSaved(next);onSaved?.(next);setEditing(null);setNotice("Bozza didattica salvata su questo dispositivo.");}
  function compose(){setError("");setNotice("");try{
   if(saved&&!window.confirm("Sostituire la bozza didattica locale? Scarica prima la versione da conservare."))return;
   if(source&&unsupportedMaterials.length)throw Error("UNSUPPORTED_MATERIAL");
@@ -31,17 +31,19 @@ export function DidacticDraftPanel({project,onGoToProduction}:{project:PathwayPr
  function selectMaterial(kind:ResourceKind,checked:boolean){setConfig(c=>({...c,requestedResourceKinds:checked?[...c.requestedResourceKinds,kind]:c.requestedResourceKinds.filter(k=>k!==kind)}));}
  function download(){if(!saved)return;try{const url=URL.createObjectURL(new Blob([canonicalDraft(saved)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="bozza-didattica.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){fail(e);}}
  return <section className="visual-factory-step" aria-label="Composizione didattica" style={{minWidth:0}}>
-  <p className="eyebrow">Progettazione educativa</p><h2>Componi la bozza didattica</h2>
+  <p className="eyebrow">{lessonFlow?"Sequenza e attività":"Progettazione educativa"}</p><h2>{lessonFlow?"Prepara l’attività":"Componi la bozza didattica"}</h2>
   <p>Configura il percorso e verifica una proposta da revisionare. Non inserire dati personali degli studenti. Nessuna produzione o pubblicazione automatica.</p>
   <div><strong>Disciplina:</strong> Tecnologia · Secondaria di primo grado</div>
+  <details open={!lessonFlow}><summary>Classe, tempi e materiali</summary>
   <div><label htmlFor={uid+"-grade"}>Classe</label> <select id={uid+"-grade"} value={config.grade} onChange={e=>setConfig(c=>({...c,grade:e.target.value}))}><option value="prima">Prima</option><option value="seconda">Seconda</option><option value="terza">Terza</option></select></div>
-  <div><label htmlFor={uid+"-duration"}>Durata</label> <select id={uid+"-duration"} value={config.durationMinutes} onChange={e=>setConfig(c=>({...c,durationMinutes:Number(e.target.value)}))}>{DURATION_CHOICES.map(n=><option key={n} value={n}>{n} minuti</option>)}</select></div>
+  <div><label htmlFor={uid+"-duration"}>Durata</label> <select id={uid+"-duration"} value={config.durationMinutes} onChange={e=>setConfig(c=>({...c,durationMinutes:Number(e.target.value)}))}>{lessonDurations(project.idea).map(n=><option key={n} value={n}>{n} minuti</option>)}</select></div>
   <div><label htmlFor={uid+"-support"}>Supporti didattici</label> <select id={uid+"-support"} value={config.differentiationMode} onChange={e=>setConfig(c=>({...c,differentiationMode:e.target.value}))}>{SUPPORT_CHOICES.map(m=><option key={m.id} value={m.id}>{m.label}</option>)}</select></div>
   <p>Metodo: indagine guidata. Le consegne cambiano in base alla durata e ai supporti selezionati.</p>
   <fieldset><legend>Materiali da richiedere</legend>{MATERIAL_CHOICES.filter(k=>availableKinds.has(k.id)||config.requestedResourceKinds.includes(k.id)).map(k=><div key={k.id}><label><input type="checkbox" checked={config.requestedResourceKinds.includes(k.id)} onChange={e=>selectMaterial(k.id,e.target.checked)}/> {k.label}{!availableKinds.has(k.id)?" (non disponibile per questa fonte)":""}</label></div>)}{!availableKinds.size&&!config.requestedResourceKinds.length&&<p>Nessun materiale disponibile per questa fonte.</p>}</fieldset>
   {source&&unsupportedMaterials.length>0&&<p>Deseleziona i materiali non disponibili prima di comporre.</p>}
+  </details>
   <p>{source?(source.grade===config.grade?"Fonte contestuale candidata disponibile; contenuto da verificare.":"La fonte candidata riguarda la classe "+source.grade+". Con la classe selezionata la bozza sarà priva di contenuti."):"Nessuna fonte contestuale pertinente: il compositore non inventerà contenuti."}</p>
-  <button type="button" className="secondary-action" disabled={!ready||project.ageBand!=="lower-secondary"||!!source&&unsupportedMaterials.length>0} onClick={compose}>{saved?"Ricomponi bozza":"Componi bozza"}</button>
+  <button type="button" className="secondary-action" disabled={!ready||project.ageBand!=="lower-secondary"||!!source&&unsupportedMaterials.length>0} onClick={compose}>{saved?"Ricomponi bozza":lessonFlow?"Prepara la lezione":"Componi bozza"}</button>
   {project.ageBand!=="lower-secondary"&&<p>Le fonti di questo primo configuratore riguardano la secondaria di primo grado.</p>}
   {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
   {saved&&<div style={{overflowWrap:"anywhere"}}>

@@ -9,7 +9,9 @@ import {
   listProjects,
   updateProject,
 } from "../lib/store";
+import {lessonsToResume} from "../lib/lesson-outcome";
 import type { PathwayProject } from "../lib/model";
+import { StudioPwa } from "./StudioPwa";
 import { AtelierWorkflow } from "./AtelierWorkflow";
 import { AGRICULTURE_GUIDE } from "../lib/canonical/agriculture";
 
@@ -24,12 +26,14 @@ export function StudioHome() {
   const [projects, setProjects] = useState<PathwayProject[]>([]);
 
   const [agricultureState,setAgricultureState] = useState<"idle"|"loading"|"error">("idle");
-  const refresh = () => setProjects(listProjects());
+  const [resumptions,setResumptions]=useState<ReturnType<typeof lessonsToResume<PathwayProject>>>([]);
+  const refresh = () => {const all=listProjects();setProjects(all);setResumptions(lessonsToResume(localStorage,all));};
 
   useEffect(() => {
     refresh();
     window.addEventListener("studio-atlas:projects", refresh);
-    return () => window.removeEventListener("studio-atlas:projects", refresh);
+    window.addEventListener("storage",refresh);
+    return () => {window.removeEventListener("studio-atlas:projects", refresh);window.removeEventListener("storage",refresh);};
   }, []);
 
   const active = projects.filter((p) => !p.archived);
@@ -42,9 +46,56 @@ export function StudioHome() {
           <p className="eyebrow">Studio Atlas</p>
           <h1>Progetta materiali ed esperienze didattiche.</h1>
         </div>
-        <div className="studio-home-actions"><Link className="secondary-action" href="/edutwin">Continua da ChatGPT</Link><Link className="secondary-action" href="/attivita">Importa attività</Link><Link className="primary-action" href="/nuovo">Nuovo percorso</Link></div>
+        <div className="studio-home-actions">
+          <Link className="primary-action" href="/nuovo?lezione=1">Nuova lezione</Link>
+          <Link className="secondary-action" href="/nuovo">Nuovo percorso</Link>
+        </div>
       </header>
 
+      {resumptions.length>0&&<section className="project-list" aria-labelledby="next-step-title">
+        <div className="section-heading"><h2 id="next-step-title">Da riprendere</h2></div>
+        <article className="project-row">
+          <div className="project-main"><strong>{resumptions[0].project.title}</strong><span>{resumptions[0].outcome.note}</span></div>
+          <Link className="primary-action" href={`/lezione/${resumptions[0].project.projectId}`}>Riprendi da qui</Link>
+        </article>
+        {resumptions.length>1&&<details><summary>Altre lezioni da riprendere</summary>{resumptions.slice(1).map(({project,outcome})=><article className="project-row" key={project.projectId}>
+          <div className="project-main"><strong>{project.title}</strong><span>{outcome.note}</span></div><Link className="secondary-action" href={`/lezione/${project.projectId}`}>Riprendi {project.title}</Link>
+        </article>)}</details>}
+      </section>}
+      <section className="project-list" aria-labelledby="continue-title">
+        <div className="section-heading">
+          <h2 id="continue-title">Riprendi una lezione</h2>
+          <span>{active.length}</span>
+        </div>
+
+        {active.length === 0 ? (
+          <div className="empty-state">
+            <p>Non hai ancora Percorsi in lavorazione.</p>
+          </div>
+        ) : (
+          active.map((project) => (
+            <article className="project-row" key={project.projectId}>
+              <Link aria-label={`Officina avanzata: ${project.title}`} href={`/percorso/${project.projectId}${mode ? `?modalita=${mode}` : ""}`} className="project-main">
+                <strong id={`project-title-${project.projectId}`}>{project.title}</strong>
+                <span>{labelState(project)} · Officina avanzata</span>
+              </Link>
+              <Link className="secondary-action" href={`/lezione/${project.projectId}`} aria-describedby={`project-title-${project.projectId}`}>Riprendi lezione</Link>
+              <button
+                className="quiet-action"
+                onClick={() => updateProject(project.projectId, { archived: true })}
+              >
+                Archivia
+              </button>
+            </article>
+          ))
+        )}
+      </section>
+
+      <nav className="studio-home-actions" aria-label="Altri modi per iniziare">
+        <Link className="secondary-action" href="/edutwin">Continua da ChatGPT</Link>
+        <Link className="secondary-action" href="/attivita">Importa attività</Link>
+      </nav>
+      <StudioPwa />
       <AtelierWorkflow />
 
       <WorkModePicker value={mode} onChange={setMode} />
@@ -52,7 +103,7 @@ export function StudioHome() {
       {mode === "IDEA" && <Link className="secondary-action" href="/nuovo">Parti da una nuova idea</Link>}
       {mode === "PRODUCTION" && <><EducationDiagramBank /><SimulationLabBank /></>}
       {mode === "COMPOSITION" && <Link className="secondary-action" href="/nuovo?modalita=COMPOSITION">Componi una nuova bozza</Link>}
-      {(mode === "COMPOSITION" || mode === "REVIEW") && active.length > 0 && <p>Seleziona un progetto nella sezione Continua.</p>}
+      {(mode === "COMPOSITION" || mode === "REVIEW") && active.length > 0 && <p>Seleziona un progetto nella sezione Riprendi una lezione.</p>}
       {mode === "REVIEW" && active.length === 0 && <p>Serve un progetto salvato per aprire la revisione.</p>}
 
       <section className="pilot-pathway" aria-labelledby="pilot-title">
@@ -89,35 +140,6 @@ export function StudioHome() {
           try{const project=await ensureAgriculturePilotProject();refresh();setAgricultureState("idle");router.push(`/percorso/${project.projectId}`);}
           catch{setAgricultureState("error");}
         }}>{agricultureState==="loading"?"Preparazione della bozza…":"Apri Dal campo al raccolto"}</button>
-      </section>
-
-      <section className="project-list" aria-labelledby="continue-title">
-        <div className="section-heading">
-          <h2 id="continue-title">Continua</h2>
-          <span>{active.length}</span>
-        </div>
-
-        {active.length === 0 ? (
-          <div className="empty-state">
-            <p>Non hai ancora Percorsi in lavorazione.</p>
-            <Link href="/nuovo">Parti da un’idea</Link>
-          </div>
-        ) : (
-          active.map((project) => (
-            <article className="project-row" key={project.projectId}>
-              <Link href={`/percorso/${project.projectId}${mode ? `?modalita=${mode}` : ""}`} className="project-main">
-                <strong>{project.title}</strong>
-                <span>{labelState(project)}</span>
-              </Link>
-              <button
-                className="quiet-action"
-                onClick={() => updateProject(project.projectId, { archived: true })}
-              >
-                Archivia
-              </button>
-            </article>
-          ))
-        )}
       </section>
 
       {archived.length > 0 && (

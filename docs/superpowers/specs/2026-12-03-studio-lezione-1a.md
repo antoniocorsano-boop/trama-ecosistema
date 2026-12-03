@@ -1,0 +1,2 @@
+# Studio Atlas: dalla bozza alla prova in classe
+Mandato approvato il 3 dicembre: l'app vera deve esporre azioni comprensibili, non soltanto un documento. Primo caso 1ª A, i materiali e la matita. Home → Nuova lezione/Riprendi → Prepara → Guida docente / Prova sulla LIM. Lo Studio esistente resta l'unico editor e l'officina avanzata resta disponibile. La guida mostra aggancio e approfondimenti, la LIM presenta l'immagine o la consegna e rivela la spiegazione solo su azione. Non si pubblica, non si modifica Render né si legano fonti/curricolo non attestati ad Arena.
