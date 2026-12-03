@@ -8,8 +8,6 @@ import { getProductionBlockers } from "../lib/production";
 import {
   buildStudioAtlasPreviewSnapshot,
   buildStudioAtlasReviewPreviewSnapshot,
-  getPreviewBlockers,
-  getReviewPreviewBlockers,
 } from "../lib/preview";
 import {
   atlasPreviewOrigin,
@@ -33,6 +31,8 @@ import { AGRICULTURE_PROJECT_ID, AGRICULTURE_GUIDE } from "../lib/canonical/agri
 
 import { clearWorkMode, findWorkMode, loadWorkMode, saveWorkMode, type WorkModeId } from "../lib/authoring-catalog";
 import { WorkModePicker } from "./WorkModePicker";
+import { blockerAction, derivePreviewReadiness, initialStage, loadTeacherStage, parseStage,
+  previewOpenMessage, saveTeacherStage, type PreviewAttempt, type TeacherStage } from "../lib/teacher-navigation";
 
 export function PathwayWorkspace({ id }: { id: string }) {
   const [project, setProject] = useState<PathwayProject | null>(null);
@@ -40,6 +40,8 @@ export function PathwayWorkspace({ id }: { id: string }) {
   const [mode, setMode] = useState<WorkModeId>();
   const [modeSaveError, setModeSaveError] = useState(false);
   const [draftIdea, setDraftIdea] = useState("");
+  const [previewAttempt, setPreviewAttempt] = useState<PreviewAttempt>();
+  const [stageSaveError, setStageSaveError] = useState(false);
   const [saveState, setSaveState] = useState<"saved" | "saving" | "error">("saved");
 
   useEffect(() => {
@@ -49,17 +51,22 @@ export function PathwayWorkspace({ id }: { id: string }) {
     setStage("Idea");
     setMode(undefined);
     setModeSaveError(false);
+    setStageSaveError(false);
+    setPreviewAttempt(undefined);
+    setSaveState("saved");
     if (!loaded) return;
 
     const url = new URL(window.location.href);
     const requested = findWorkMode(url.searchParams.get("modalita"));
     try {
-      const selected = requested ?? findWorkMode(loadWorkMode(localStorage, id));
-      if (selected) {
-        setMode(selected.id);
-        if (selected.availability === "EDITOR") setStage(selected.stage);
-      }
+      const saved = findWorkMode(loadWorkMode(localStorage, id));
+      const previous = loadTeacherStage(localStorage, id);
+      const selected = requested ?? saved;
+      const entry = initialStage(requested, previous, saved);
+      setStage(entry);
+      if (selected) setMode(selected.id);
       if (requested) {
+        if (requested.availability === "EDITOR") setStageSaveError(!saveTeacherStage(localStorage, id, entry));
         saveWorkMode(localStorage, id, requested.id);
         url.searchParams.delete("modalita");
         window.history.replaceState(window.history.state, "", url);
@@ -71,12 +78,28 @@ export function PathwayWorkspace({ id }: { id: string }) {
 
   const stageIndex = useMemo(() => STAGES.indexOf(stage), [stage]);
 
+  function goToStage(next: TeacherStage) {
+    setStage(next);
+    if (!project) return;
+    try {
+      if (findWorkMode(mode)?.availability === "BLOCKED") {
+        setMode(undefined);
+        clearWorkMode(localStorage, project.projectId);
+      }
+      setStageSaveError(!saveTeacherStage(localStorage, project.projectId, next));
+    } catch { setStageSaveError(true); }
+  }
+
   function chooseMode(nextMode?: WorkModeId) {
     if (!project) return;
     const selected = findWorkMode(nextMode);
     setMode(nextMode);
-    if (!selected) setStage("Idea");
-    else if (selected.availability === "EDITOR") setStage(selected.stage);
+    if (!selected || selected.availability === "EDITOR") {
+      const chosenStage = selected?.stage ?? "Idea";
+      setStage(chosenStage);
+      try { setStageSaveError(!saveTeacherStage(localStorage, project.projectId, chosenStage)); }
+      catch { setStageSaveError(true); }
+    }
     try {
       if (nextMode) saveWorkMode(localStorage, project.projectId, nextMode);
       else clearWorkMode(localStorage, project.projectId);
@@ -119,41 +142,35 @@ export function PathwayWorkspace({ id }: { id: string }) {
     catch(error){setSaveState("error");throw error;}
   }
 
-  async function openLearnerPreview() {
+  async function openPreview() {
     if (!project) return;
-    setSaveState("saving");
+    const state = derivePreviewReadiness(project, !!atlasPreviewOrigin(), previewAttempt);
+    if (!state.canOpen) return;
+    const note = (outcome: PreviewAttempt["outcome"], revision = project.revision) =>
+      setPreviewAttempt({ projectId: project.projectId, revision, outcome });
+    note("opening");
+    let result: Awaited<ReturnType<typeof openAtlasLearnerPreview>>;
     try {
-      const result = await openAtlasLearnerPreview(project);
-      if (result.status === "OPENED") {
-        const updated = updateProject(project.projectId, {
-          humanState: "PREVIEW",
-          lastPreviewSnapshot: result.snapshot,
-        }, project.revision);
-        setProject(updated);
-        setSaveState("saved");
-        return;
-      }
-      setSaveState("error");
+      result = await (state.audience === "learner" ? openAtlasLearnerPreview(project) : openAtlasReviewPreview(project));
     } catch {
-      setSaveState("error");
+      note("failed");
+      return;
     }
-  }
-
-  async function openReviewPreview() {
-    if (!project) return;
-    setSaveState("saving");
+    if (result.status !== "OPENED") {
+      note(result.status === "TIMEOUT" ? "timeout" : result.status === "POPUP_BLOCKED" ? "popup" : "not-configured");
+      return;
+    }
     try {
-      const result = await openAtlasReviewPreview(project);
-      if (result.status === "OPENED") {
-        const updated = updateProject(project.projectId, {
-          lastPreviewSnapshot: result.snapshot,
-        }, project.revision);
-        setProject(updated);
-        setSaveState("saved");
-        return;
-      }
-      setSaveState("error");
+      const updated = updateProject(project.projectId, {
+        ...(state.audience === "learner" ? { humanState: "PREVIEW" as const } : {}),
+        lastPreviewSnapshot: result.snapshot,
+      }, project.revision);
+      setProject(current => current?.projectId === project.projectId ? updated : current);
+      setSaveState("saved");
+      note("opened", updated.revision);
     } catch {
+      // The ACK and saving are different outcomes.
+      note("opened");
       setSaveState("error");
     }
   }
@@ -187,20 +204,27 @@ export function PathwayWorkspace({ id }: { id: string }) {
 
   const plan = deriveAuthoringPlan(project, mode);
   const nextStage = plan.focusStages[1] ?? "Esperienza";
+  const preview = derivePreviewReadiness(project, !!atlasPreviewOrigin(), previewAttempt);
+  const nextFocus = plan.focusStages.find(item => STAGES.indexOf(item) > stageIndex) ?? "Prova";
+  const next = stage !== "Prova" ? nextFocus : preview.blockers.length
+    ? blockerAction(preview.blockers[0]).stage
+    : preview.state === "opened" ? "Revisione" : stage;
 
   return (
     <main className="workspace-shell">
       <header className="workspace-header">
         <div>
           <Link className="eyebrow link" href="/">Studio Atlas</Link>
-          <input
+          <Link className="quiet-action" href={`/lezione/${project.projectId}`}>← Prepara la lezione</Link>
+          <textarea
             className="title-input"
+            rows={2}
             value={project.title}
             aria-label="Titolo del Percorso"
             onChange={(e) => {
               setSaveState("saving");
               try {
-                const updated = updateProject(project.projectId, { title: e.target.value }, project.revision);
+                const updated = updateProject(project.projectId, { title: e.target.value.replace(/[\r\n]+/g, " ") }, project.revision);
                 setProject(updated);
                 setSaveState("saved");
               } catch {
@@ -222,33 +246,40 @@ export function PathwayWorkspace({ id }: { id: string }) {
               setSaveState("saved");
             }}>Ricarica copia salvata</button>
           )}
-          <button
-            className="secondary-action"
-            disabled={
-              (project.productReview?.decision === "PASS"
-                ? getPreviewBlockers(project)
-                : getReviewPreviewBlockers(project)
-              ).length > 0 || !atlasPreviewOrigin()
-            }
-            onClick={() => void (
-              project.productReview?.decision === "PASS"
-                ? openLearnerPreview()
-                : openReviewPreview()
-            )}
-            title={!atlasPreviewOrigin() ? "Origine Atlas preview non configurata" : undefined}
-          >
-            {project.productReview?.decision === "PASS"
-              ? "Vedi come studente"
-              : "Anteprima di revisione"}
+          <button type="button" className="secondary-action" disabled={!preview.canOpen}
+            aria-describedby="teacher-preview-status" onClick={() => void openPreview()}>
+            {preview.audience === "learner" ? "Vedi come studente" : "Anteprima di revisione"}
           </button>
         </div>
       </header>
 
-      <WorkModePicker value={plan.workMode?.id} onChange={chooseMode} defaultLabel="Fasi del Percorso" />
+      <p className="teacher-preview-status" id="teacher-preview-status" role="status">
+        {preview.state === "blocked" ? "La prova richiede alcuni passaggi: apri la fase Prova per vedere quali."
+          : !preview.bridgeConfigured || preview.state === "not-configured" ? previewOpenMessage("not-configured")
+          : preview.state === "opening" ? "Attendo la conferma di Atlas…"
+          : preview.state === "opened" ? "Atlas ha confermato l’apertura. Il percorso non è stato pubblicato."
+          : preview.state === "open-error" ? previewOpenMessage(preview.outcome)
+          : "Puoi aprire un’anteprima privata. Non pubblica il percorso."}
+      </p>
+      <section className="teacher-position" aria-label="Dove sei nel percorso">
+        <div><p className="eyebrow">Dove sei</p><p><strong>{stage}</strong> · fase {stageIndex + 1} di {STAGES.length}</p>
+          {stage !== next && <button className="quiet-action" type="button" onClick={() => goToStage(next)}>Prossimo passo: {next}</button>}
+        </div>
+        <div className="teacher-stage-picker"><label htmlFor="teacher-phase">Vai a una fase</label>
+          <select id="teacher-phase" value={stage} onChange={event => {
+            const selected = parseStage(event.target.value);
+            if (selected) goToStage(selected);
+          }}>{STAGES.map(item => <option key={item}>{item}</option>)}</select>
+        </div>
+      </section>
+      {stageSaveError && <p role="status">La fase non è stata memorizzata. La bozza resta separata da questa preferenza.</p>}
+      <section className="teacher-banks" aria-label="Banchi di lavoro">
+        <WorkModePicker value={plan.workMode?.id} onChange={chooseMode} defaultLabel="Fasi del Percorso" />
+      </section>
       {modeSaveError && <p role="status">Preferenza di lavoro non salvata su questo dispositivo.</p>}
       {mode === "DOCUMENT" && <Link className="secondary-action" href="/attivita">Apri importazione attività</Link>}
-      {mode === "COMPOSITION" && <button className="quiet-action" onClick={() => setStage("Scene")}>Apri le scene</button>}
-      {mode === "REVIEW" && <button className="quiet-action" onClick={() => setStage("Prova")}>Apri il banco anteprime</button>}
+      {mode === "COMPOSITION" && <button className="quiet-action" onClick={() => goToStage("Scene")}>Apri le scene</button>}
+      {mode === "REVIEW" && <button className="quiet-action" onClick={() => goToStage("Prova")}>Apri il banco anteprime</button>}
 
       {plan.workMode?.availability !== "BLOCKED" && <div className="workspace-grid">
         <nav className="stage-rail" aria-label="Fasi del Percorso">
@@ -256,7 +287,8 @@ export function PathwayWorkspace({ id }: { id: string }) {
             <button
               key={item}
               className={item === stage ? "active" : ""}
-              onClick={() => setStage(item)}
+              aria-current={item === stage ? "step" : undefined}
+              onClick={() => goToStage(item)}
             >
               <span>{String(index + 1).padStart(2, "0")}</span>{item}
             </button>
@@ -268,7 +300,7 @@ export function PathwayWorkspace({ id }: { id: string }) {
 
           {stage === "Idea" && (
             <>
-              <AtelierWorkflow onGoTo={setStage} grammar={project.experience.grammar} />
+              <AtelierWorkflow onGoTo={goToStage} grammar={project.experience.grammar} />
               <h1>Che cosa vuoi far vivere?</h1>
               <p className="lead">Non serve compilare un modulo didattico. Parti da ciò che dovrebbe accadere allo studente.</p>
               <textarea
@@ -279,10 +311,10 @@ export function PathwayWorkspace({ id }: { id: string }) {
                 aria-label="Idea del Percorso"
               />
               <AuthoringProfileField input={project} onChange={value => { if (value !== project.authoringComplexity) patchProject({ authoringComplexity: value }); }} />
-              <AuthoringCatalog project={{...project,idea:draftIdea}} onChange={value=>patchProject({authoringSelection:value})} onGoTo={setStage} />
+              <AuthoringCatalog project={{...project,idea:draftIdea}} onChange={value=>patchProject({authoringSelection:value})} onGoTo={goToStage} />
               <div className="next-line">
                 <span>Continua dalla fase consigliata, oppure scegli una delle fasi disponibili.</span>
-                <button className="quiet-action" onClick={() => setStage(nextStage)}>Vai a {nextStage} →</button>
+                <button className="quiet-action" onClick={() => goToStage(nextStage)}>Vai a {nextStage} →</button>
               </div>
             </>
           )}
@@ -296,7 +328,7 @@ export function PathwayWorkspace({ id }: { id: string }) {
           )}
 
           {stage === "Esperienza" && (
-            <><ExperienceEditor project={project} onPatch={patchProject} /><DidacticDraftPanel key={project.projectId} project={project} onGoToProduction={()=>setStage("Produzione")} /></>
+            <><ExperienceEditor project={project} onPatch={patchProject} /><DidacticDraftPanel key={project.projectId} project={project} onGoToProduction={()=>goToStage("Produzione")} /></>
           )}
 
           {stage === "Scene" && (
@@ -309,15 +341,15 @@ export function PathwayWorkspace({ id }: { id: string }) {
 
           {stage === "Prova" && (
             <PreviewStage
-              project={project}
+              readiness={preview}
               onPrepare={preparePreview}
-              onOpen={project.productReview?.decision === "PASS" ? openLearnerPreview : openReviewPreview}
-              onGoTo={setStage}
+              onOpen={openPreview}
+              onGoTo={goToStage}
             />
           )}
 
           {stage === "Revisione" && (
-            <ProductReviewStage project={project} onPatch={patchProject} onGoTo={setStage} />
+            <ProductReviewStage project={project} onPatch={patchProject} onGoTo={goToStage} />
           )}
         </section>
 
@@ -493,96 +525,66 @@ function ProductReviewStage({
   );
 }
 
-function PreviewStage({
-  project,
-  onPrepare,
-  onOpen,
-  onGoTo,
-}: {
-  project: PathwayProject;
+function PreviewStage({ readiness, onPrepare, onOpen, onGoTo }: {
+  readiness: ReturnType<typeof derivePreviewReadiness>;
   onPrepare: () => Promise<void>;
   onOpen: () => Promise<void>;
-  onGoTo: (stage: (typeof STAGES)[number]) => void;
+  onGoTo: (stage: TeacherStage) => void;
 }) {
-  const isReviewPreview = project.productReview?.decision !== "PASS";
-  const blockers = isReviewPreview
-    ? getReviewPreviewBlockers(project)
-    : getPreviewBlockers(project);
+  const { audience, blockers, state, snapshot, outcome, bridgeConfigured } = readiness;
+  const isReview = audience === "review";
+  const openLabel = isReview ? "Apri anteprima di revisione" : "Apri in Atlas";
+  const scope = "Questa prova non pubblica né assegna il percorso agli studenti.";
+  if (state === "blocked") return (
+    <>
+      <h1>Completa i passaggi per provare il percorso.</h1>
+      <p className="lead">Apri il punto da sistemare e poi torna qui. {scope}</p>
+      <ol className="blocker-list">
+        {blockers.map(blocker => {
+          const action = blockerAction(blocker);
+          return <li key={blocker}><p>{blockerLabel(blocker)}</p>
+            {action.stage !== "Prova" && <button type="button" className="quiet-action" onClick={() => onGoTo(action.stage)}>{action.label} →</button>}
+          </li>;
+        })}
+      </ol>
+    </>
+  );
 
-  if (blockers.length > 0) {
-    return (
-      <>
-        <h1>Prima prepara un Percorso completo.</h1>
-        <p className="lead">
-          Atlas non riceve un’anteprima incompleta. Completa i passaggi mancanti,
-          compresa una scena di trasferimento esplicita.
-        </p>
-        <ol className="blocker-list">
-          {blockers.map((blocker) => <li key={blocker}>{blockerLabel(blocker)}</li>)}
-        </ol>
-        <button className="quiet-action" onClick={() => onGoTo(firstStageFor(blockers))}>
-          Vai al primo blocco →
-        </button>
-      </>
-    );
-  }
-
-  if (project.lastPreviewSnapshot) {
-    return (
-      <>
-        <h1>Snapshot pronto per Atlas.</h1>
-        <p className="lead">
-          Studio Atlas ha congelato la versione da provare senza autorizzarla agli studenti.
-          Puoi aprirla nel runtime Atlas reale e tornare qui per continuare la revisione.
-        </p>
-        <div className="production-wait">
-          <span className="status-dot neutral" aria-hidden="true" />
-          <div>
-            <strong>Anteprima pronta · collegamento Atlas attivo</strong>
-            <p>
-              Il contenuto non viene messo nell’URL e non viene pubblicato. Lo snapshot
-              passa direttamente alla finestra Atlas tramite il canale effimero qualificato.
-            </p>
-            <small className="technical-ref">
-              {isReviewPreview ? "ANTEPRIMA DI REVISIONE · " : ""}
-              Snapshot {project.lastPreviewSnapshot.snapshotId.slice(0, 8)} ·
-              digest {project.lastPreviewSnapshot.packageDigest.slice(0, 12)}…
-            </small>
-            {atlasPreviewOrigin() ? (
-              <button className="primary-action preview-open-action" onClick={() => void onOpen()}>
-                {isReviewPreview ? "Apri anteprima di revisione" : "Apri in Atlas"}
-              </button>
-            ) : (
-              <p className="bridge-note">
-                Configura NEXT_PUBLIC_ATLAS_PREVIEW_ORIGIN per aprire la preview reale.
-              </p>
-            )}
-          </div>
-        </div>
-      </>
-    );
-  }
+  if (state === "prepare") return (
+    <>
+      <h1>Prepara una copia per la prova.</h1>
+      <p className="lead">{scope}</p>
+      {!bridgeConfigured && <p>Puoi conservare la copia qui, ma in questo ambiente non puoi ancora aprirla in Atlas.</p>}
+      <button className="primary-action" type="button" onClick={() => void onPrepare()}>
+        {isReview ? "Prepara anteprima di revisione" : "Prepara anteprima Atlas"}
+      </button>
+    </>
+  );
 
   return (
     <>
-      <h1>Prepara ciò che vedrà lo studente.</h1>
-      <p className="lead">
-        Verrà creato uno snapshot immutabile con digest, senza account studente,
-        telemetria o autorizzazione runtime. Se la Human Product Review non è ancora PASS,
-        lo snapshot serve soltanto alla revisione e non modifica alcuna decisione.
-      </p>
-      <button className="primary-action" onClick={() => void onPrepare()}>
-        {isReviewPreview ? "Prepara anteprima di revisione" : "Prepara anteprima Atlas"}
-      </button>
+      <h1>{state === "not-configured" ? "Copia pronta, ma non apribile qui." : "Copia di prova pronta."}</h1>
+      <p className="lead">{scope}</p>
+      {state === "not-configured" && <p role="status">{previewOpenMessage("not-configured")}</p>}
+      {state === "opening" && <p role="status">Attendo che Atlas confermi l’apertura…</p>}
+      {state === "opened" && <p role="status">Atlas ha confermato l’apertura dell’anteprima.</p>}
+      {state === "open-error" && <p role="alert">{previewOpenMessage(outcome)}</p>}
+      {state !== "not-configured" && <button className="primary-action preview-open-action" type="button"
+        disabled={state === "opening"} onClick={() => void onOpen()}>
+        {state === "open-error" ? "Riprova l’apertura" : openLabel}
+      </button>}
+      {snapshot && <details className="technical-ref"><summary>Dettagli della copia di prova</summary>
+        <p>Versione {snapshot.version} · Impronta {snapshot.packageDigest.slice(0,12)}…</p>
+      </details>}
     </>
   );
 }
 
 function blockerLabel(blocker: string) {
   const labels: Record<string, string> = {
-    STORY_REVIEW_NOT_PASS: "La Storia non ha ancora Human Story Review PASS.",
-    PRODUCT_REVIEW_NOT_PASS: "Il pacchetto di Human Product Review non ha ancora PASS.",
-    WORLD_REVIEW_NOT_PASS: "Il Mondo non ha ancora review PASS.",
+    STORY_REVIEW_NOT_PASS: "La storia non è ancora stata approvata.",
+    PRODUCT_REVIEW_NOT_PASS: "La revisione del percorso non è ancora conclusa.",
+    WORLD_REVIEW_NOT_PASS: "L’ambiente non è ancora stato approvato.",
     EXPERIENCE_NOT_SELECTED: "Non hai ancora scelto la forma dell’esperienza.",
     STORYBOARD_NOT_READY: "Lo storyboard non è ancora segnato come pronto.",
     NO_SCENES: "Non esiste ancora nessuna scena.",
@@ -607,8 +609,14 @@ function firstStageFor(blockers: string[]): (typeof STAGES)[number] {
 
 function humanStateLabel(project: PathwayProject) {
   if (project.productionState === "WAITING_FOR_COMPUTE") return "Produzione in attesa";
-  if (project.humanState === "IDEA") return "Idea";
-  return project.humanState.replaceAll("_", " ").toLowerCase();
+  const labels: Record<PathwayProject["humanState"], string> = {
+    IDEA: "Idea", STORY_DRAFT: "Bozza della storia", STORY_REVIEW: "Revisione della storia",
+    WORLD_DESIGN: "Progettazione dell’ambiente", SCENES: "Scene in lavorazione",
+    PRODUCTION: "Materiali in lavorazione", PREVIEW: "Copia di prova preparata",
+    REVIEW: "Revisione del percorso", PUBLISH_CANDIDATE: "Candidato alla pubblicazione",
+    PUBLISHED: "Pubblicato", WITHDRAWN: "Ritirato",
+  };
+  return labels[project.humanState] ?? "Stato non riconosciuto";
 }
 
 function ageLabel(ageBand: PathwayProject["ageBand"]) {

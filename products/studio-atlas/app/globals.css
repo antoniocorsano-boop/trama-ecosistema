@@ -706,3 +706,29 @@ h2 { font-size: 22px; margin: 0; letter-spacing: -.02em; }
 .studio-pwa summary {cursor:pointer;font-weight:600}
 .studio-pwa button {min-height:44px}
 .studio-pwa :focus-visible {outline:2px solid var(--accent);outline-offset:3px}
+
+/* B1: readable orientation at narrow widths, with the original phase buttons retained. */
+.workspace-header > div:first-child { flex:1; min-width:0; }
+.workspace-header .eyebrow.link { display:table; }
+.workspace-header .title-input { display:block; field-sizing:content; resize:none; overflow-wrap:anywhere; }
+.teacher-position { display:flex; flex-wrap:wrap; align-items:start; justify-content:space-between; gap:12px 24px; padding:14px 0; border-bottom:1px solid var(--line); }
+.teacher-position p { margin:0 0 4px; }
+.teacher-stage-picker { min-width:0; display:grid; gap:4px; }
+.teacher-stage-picker select { min-height:44px; max-width:100%; padding:6px; font:inherit; }
+.teacher-position button { min-height:44px; }
+.teacher-preview-status { color:var(--muted); font-size:.875rem; overflow-wrap:anywhere; }
+.teacher-banks .work-mode-picker { margin:12px 0; font-size:.9rem; }
+.teacher-position :focus-visible, .teacher-banks :focus-visible, .stage-rail button:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+@media (max-width:880px) {
+  .stage-rail { display:grid; overflow:visible; grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); gap:4px 10px; padding:10px 0; }
+  .stage-rail button { min-width:0; min-height:44px; grid-template-columns:20px minmax(0,1fr); overflow-wrap:anywhere; }
+  .workspace-header > div, .workspace-actions { min-width:0; }
+  .workspace-actions { flex-wrap:wrap; gap:8px; }
+  .workspace-actions .save-state { text-align:left; }
+  .teacher-stage-picker { width:100%; }
+  .teacher-banks select { max-width:100%; }
+}
+
+@media (max-width:360px) { .stage-rail { display:none; } }
+
+.lesson-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

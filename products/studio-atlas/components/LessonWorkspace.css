@@ -1,0 +1,24 @@
+.lesson-shell{max-width:900px;overflow-wrap:anywhere;display:grid;gap:1rem}
+.lesson-top,.lesson-tabs,.lesson-buttons,.lesson-lim-status{display:flex;flex-wrap:wrap;gap:.65rem;align-items:center}
+.lesson-top,.lesson-lim-status{justify-content:space-between}
+.lesson-top a{padding:.65rem 0}
+.lesson-header h1{font-size:clamp(2rem,7vw,3.8rem);line-height:1.04;margin:.4rem 0}
+.lesson-tabs button,.lesson-lim button{min-height:44px;font:inherit;font-weight:700;cursor:pointer}
+.lesson-tabs button{border:1px solid currentColor;border-radius:.72rem;padding:.65rem .85rem}
+.lesson-tabs button[aria-pressed=true]{background:#e5efe4;color:#163d34}
+.lesson-tabs .primary-action{margin-left:auto;background:#244f45;color:#fff}
+.lesson-card{border:1px solid #87978b;border-radius:1rem;padding:clamp(.85rem,3vw,1.5rem);min-width:0}
+.lesson-card h2{margin:.45rem 0}.lesson-card .lesson-buttons,.lesson-card>.secondary-action{margin-top:.85rem}
+.lesson-guide details{border-bottom:1px solid #87978b;padding:.25rem 0 .45rem}
+.lesson-shell summary{min-height:44px;display:list-item;padding:.65rem 0;cursor:pointer;font-weight:700}
+.lesson-start{padding:1rem;border-radius:.9rem;background:#e5efe4;color:#173b32}
+.lesson-lim{min-height:100vh;background:#153b32;color:#fffcef;padding:clamp(.85rem,4vw,2.4rem);overflow-wrap:anywhere}
+.lesson-lim-status{color:#e0e9ce;font-size:.95rem;max-width:1120px;margin:0 auto 1.3rem}
+.lesson-lim-status button,.lesson-lim button{background:transparent;color:inherit;border:1px solid #c5d5bb;border-radius:.7rem;padding:.65rem 1rem}
+.lesson-lim-slide{max-width:1120px;margin:auto}.lesson-lim-slide .eyebrow{color:#ffe0a2}.lesson-lim-slide h1{font-size:clamp(1.7rem,5vw,4.4rem);line-height:1.12;max-width:19ch;margin:.55rem 0 1.3rem}
+.lesson-lim-slide:has(.lesson-pencil) h1{max-width:24ch}
+.lesson-lim-slide h1:focus:not(:focus-visible),.lesson-header h1:focus:not(:focus-visible){outline:none}
+.lesson-pencil{display:block;width:min(100%,650px);height:auto;margin:0 0 1.3rem}
+.lesson-lim button.lesson-next{background:#ffcf77;color:#1c3025;border-color:#ffcf77}
+.lesson-lim-answer{border-left:4px solid #ffcf77;padding:.25rem 1rem;margin:0 0 1rem;font-size:clamp(1.05rem,2.3vw,1.8rem);max-width:52ch}
+@media(max-width:530px){.lesson-tabs .primary-action{margin-left:0}.lesson-shell .lesson-buttons a{max-width:100%;white-space:normal}}
