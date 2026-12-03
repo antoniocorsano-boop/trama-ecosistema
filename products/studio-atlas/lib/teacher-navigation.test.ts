@@ -73,3 +73,10 @@ test("le indicazioni principali entrano prima di esempi e banchi, e la fase ha u
   assert.match(workspace,/aria-current=\{item === stage \? "step"/);
   assert.doesNotMatch(workspace,/collegamento Atlas attivo/);
 });
+
+test("the lesson link has a distinct name and describes its project without duplicating the workshop link",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const home=readFileSync("components/StudioHome.tsx","utf8");
+  assert.match(home,/<strong id=\{\x60project-title-\$\{project\.projectId\}\x60\}>\{project\.title\}<\/strong>/);
+  assert.match(home,/<Link[^\n]+aria-describedby=\{\x60project-title-\$\{project\.projectId\}\x60\}>Riprendi lezione<\/Link>/);
+});

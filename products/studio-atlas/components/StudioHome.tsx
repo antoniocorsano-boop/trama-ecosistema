@@ -63,10 +63,10 @@ export function StudioHome() {
           active.map((project) => (
             <article className="project-row" key={project.projectId}>
               <Link aria-label={`Officina avanzata: ${project.title}`} href={`/percorso/${project.projectId}${mode ? `?modalita=${mode}` : ""}`} className="project-main">
-                <strong>{project.title}</strong>
+                <strong id={`project-title-${project.projectId}`}>{project.title}</strong>
                 <span>{labelState(project)} · Officina avanzata</span>
               </Link>
-              <Link className="secondary-action" href={`/lezione/${project.projectId}`}>Riprendi lezione<span className="lesson-sr">: {project.title}</span></Link>
+              <Link className="secondary-action" href={`/lezione/${project.projectId}`} aria-describedby={`project-title-${project.projectId}`}>Riprendi lezione</Link>
               <button
                 className="quiet-action"
                 onClick={() => updateProject(project.projectId, { archived: true })}
