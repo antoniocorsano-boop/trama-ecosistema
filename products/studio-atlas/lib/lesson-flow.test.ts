@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { composeDidacticDraft } from "./didactic-draft";
 import { defaultDidacticConfig, sourceForIdea } from "./didactic-content-candidates";
-import { projectLessonForLim } from "./lesson-flow";
+import { projectLessonForLim, projectionView, projectionSearch } from "./lesson-flow";
 
 const project={projectId:"p",revision:1,idea:"La sfida dei materiali",grammar:""};
 function make(grade?:string){
@@ -36,4 +36,17 @@ test("LIM refuses a wrong class, invalid step and obsolete or different project"
  assert.equal(projectLessonForLim(make(),project,99),null);
  assert.equal(projectLessonForLim(make(),{...project,revision:2},0),null);
  assert.equal(projectLessonForLim(make(),{...project,projectId:"q"},0),null);
+});
+
+test("LIM and neutral exit survive reload without reopening teacher content",()=>{
+ assert.equal(projectionView("?vista=lim"),"lim");
+ assert.equal(projectionView("?vista=fine-lim"),"lim-end");
+ assert.equal(projectionView("?vista=guida"),"prepare");
+ assert.equal(projectionSearch("?other=1","lim").get("vista"),"lim");
+ const exit=projectionSearch("?other=1&vista=lim","lim-end");
+ assert.equal(exit.get("vista"),"fine-lim");
+ assert.equal(projectionView(exit.toString()),"lim-end");
+ const guide=projectionSearch(exit.toString(),"guide");
+ assert.equal(guide.has("vista"),false);
+ assert.equal(guide.get("other"),"1");
 });

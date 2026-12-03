@@ -6,13 +6,12 @@ import {useRouter} from "next/navigation";
 import {getProject} from "../lib/store";
 import {sourceForIdea,defaultDidacticConfig} from "../lib/didactic-content-candidates";
 import {readDidacticDraft} from "../lib/didactic-draft-local";
-import {lessonAvailability,projectLessonForLim} from "../lib/lesson-flow";
+import {lessonAvailability,projectLessonForLim,projectionView,projectionSearch,type LessonView} from "../lib/lesson-flow";
 import type {Draft} from "../lib/didactic-draft";
 import type {PathwayProject} from "../lib/model";
 import {DidacticDraftPanel} from "./DidacticDraftPanel";
 import "./LessonWorkspace.css";
 
-type View="prepare"|"guide"|"lim";
 const titles=["Osserva","Lavora in coppia","Confronta"];
 
 export function LessonWorkspace({id}:{id:string}) {
@@ -21,7 +20,8 @@ export function LessonWorkspace({id}:{id:string}) {
   const [draft,setDraft]=useState<Draft|null>(null);
   const [ready,setReady]=useState(false);
   const [readError,setReadError]=useState(false);
-  const [view,setView]=useState<View>("prepare");
+  const [view,setView]=useState<LessonView>("prepare");
+  const [navigationError,setNavigationError]=useState(false);
   const [step,setStep]=useState(0);
   const [reveal,setReveal]=useState(false);
   const heading=useRef<HTMLHeadingElement>(null);
@@ -35,6 +35,7 @@ export function LessonWorkspace({id}:{id:string}) {
   }
   useEffect(()=>{
     refresh();
+    setView(projectionView(window.location.search));
     window.addEventListener("storage",refresh);
     return ()=>window.removeEventListener("storage",refresh);
   // This route is keyed by the project id.
@@ -42,7 +43,13 @@ export function LessonWorkspace({id}:{id:string}) {
   },[id]);
   useEffect(()=>{ if(view!=="prepare")heading.current?.focus(); },[view,step]);
 
-  function openView(next:View) {
+  function openView(next:LessonView) {
+    try {
+      const url=new URL(window.location.href);
+      url.search=projectionSearch(url.search,next).toString();
+      if(url.href!==window.location.href) window.history.replaceState(window.history.state,"",url);
+      setNavigationError(false);
+    } catch { setNavigationError(true); return; }
     refresh();
     setStep(0);setReveal(false);setView(next);
   }
@@ -56,7 +63,8 @@ export function LessonWorkspace({id}:{id:string}) {
   const lim=draft && view==="lim" ? projectLessonForLim(draft,project,step,reveal) : null;
 
   if(view==="lim" && lim)return <main className="lesson-lim">
-    <div className="lesson-lim-status"><span>Prova locale sulla LIM</span><button type="button" onClick={()=>openView("guide")}>Esci dalla prova</button></div>
+    <div className="lesson-lim-status"><span>Prova locale sulla LIM</span><button type="button" onClick={()=>openView("lim-end")}>Termina la prova</button></div>
+    {navigationError&&<p role="alert">Non è stato possibile cambiare schermata. La prova resta aperta.</p>}
     <section className="lesson-lim-slide" aria-labelledby="slide-heading">
       <p className="eyebrow">{lim.illustration?titles[0]:lim.total===3?titles[lim.index]:"Attività"} · {lim.index+1} di {lim.total}</p>
       <h1 id="slide-heading" ref={heading} tabIndex={-1}>{lim.instruction}</h1>
@@ -66,6 +74,19 @@ export function LessonWorkspace({id}:{id:string}) {
         {lim.index>0&&<button type="button" onClick={()=>{setStep(i=>i-1);setReveal(false);}}>Indietro</button>}
         {lim.index<lim.total-1&&<button className="lesson-next" type="button" onClick={()=>{setStep(i=>i+1);setReveal(false);}}>{lim.illustration?"Vai alla consegna":"Prosegui"}</button>}
         {lim.index===lim.total-1&&<button className="lesson-next" type="button" aria-expanded={reveal} onClick={()=>setReveal(v=>!v)}>{reveal?"Nascondi spiegazione":"Mostra la spiegazione"}</button>}
+      </nav>
+    </section>
+  </main>;
+
+  if(view==="lim" || view==="lim-end")return <main className="lesson-lim">
+    <section className="lesson-lim-slide">
+      <p className="eyebrow">Studio Atlas · Prova locale</p>
+      <h1 ref={heading} tabIndex={-1}>{view==="lim-end"?"Prova terminata":"La prova non è pronta"}</h1>
+      <p>{view==="lim-end"?"Spegni la proiezione prima di riaprire la guida docente.":state==="stale"?"La lezione è cambiata. Ferma la proiezione e aggiorna la bozza.":"Serve una bozza valida con una fonte pertinente. Ferma la proiezione prima di tornare a Prepara."}</p>
+      {navigationError&&<p role="alert">Non è stato possibile cambiare schermata.</p>}
+      <nav className="lesson-buttons lesson-lim-exit" aria-label="Uscita dalla prova">
+        {view==="lim-end"&&hasLesson&&<button type="button" onClick={()=>openView("lim")}>Riprendi la prova</button>}
+        <button type="button" className="lesson-next" onClick={()=>openView(view==="lim-end"&&hasLesson?"guide":"prepare")}>{view==="lim-end"&&hasLesson?"Proiezione spenta: apri la guida":"Proiezione spenta: torna a Prepara"}</button>
       </nav>
     </section>
   </main>;
@@ -82,8 +103,9 @@ export function LessonWorkspace({id}:{id:string}) {
       <button type="button" aria-pressed={view==="guide"} onClick={()=>openView("guide")}>Guida docente</button>
       <button type="button" className="primary-action" onClick={()=>openView("lim")}>Prova sulla LIM</button>
     </nav>
-    {!hasLesson&&view!=="prepare"&&<section className="lesson-card" aria-label="Cosa manca">
-      <h2>Cosa manca per {view==="lim"?"provare sulla LIM":"aprire la guida"}</h2>
+    {navigationError&&<p role="alert">Non è stato possibile cambiare schermata.</p>}
+    {!hasLesson&&view==="guide"&&<section className="lesson-card" aria-label="Cosa manca">
+      <h2>Cosa manca per aprire la guida</h2>
       <p role="status">{state==="stale"?"Il percorso è cambiato: ricomponi la bozza prima di usarla.":state==="invalid"?"La bozza locale non è leggibile. Nessuna sovrascrittura eseguita.":state==="missing-source"?"La bozza non contiene una fonte pertinente a questa classe e a questo argomento.":"Prepara e salva la sequenza didattica."}</p>
       <button className="secondary-action" type="button" onClick={()=>openView("prepare")}>Vai a Prepara</button>
     </section>}

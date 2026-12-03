@@ -22,3 +22,16 @@ export function projectLessonForLim(draft:Draft,project:ProjectRef,index:number,
     feedback:reveal && isLast ? draft.assessmentItems.map(a=>a.feedback) : [],
   };
 }
+
+export type LessonView = "prepare" | "guide" | "lim" | "lim-end";
+export function projectionView(search:string):LessonView {
+  const view=new URLSearchParams(search).get("vista");
+  return view==="lim"?"lim":view==="fine-lim"?"lim-end":"prepare";
+}
+export function projectionSearch(search:string, view:LessonView) {
+  const params=new URLSearchParams(search);
+  if (view==="lim") params.set("vista","lim");
+  else if (view==="lim-end") params.set("vista","fine-lim");
+  else params.delete("vista");
+  return params;
+}

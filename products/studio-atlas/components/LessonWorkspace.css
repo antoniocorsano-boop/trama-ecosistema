@@ -22,3 +22,5 @@
 .lesson-lim button.lesson-next{background:#ffcf77;color:#1c3025;border-color:#ffcf77}
 .lesson-lim-answer{border-left:4px solid #ffcf77;padding:.25rem 1rem;margin:0 0 1rem;font-size:clamp(1.05rem,2.3vw,1.8rem);max-width:52ch}
 @media(max-width:530px){.lesson-tabs .primary-action{margin-left:0}.lesson-shell .lesson-buttons a{max-width:100%;white-space:normal}}
+
+.lesson-lim-exit{margin-top:1.5rem}
