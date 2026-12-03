@@ -12,7 +12,7 @@ function store(){
  const m=new Map<string,string>();
  return {getItem:(k:string)=>m.get(k)??null,setItem:(k:string,v:string)=>{m.set(k,v);},removeItem:(k:string)=>{m.delete(k);}};
 }
-test("2C reuses a bounded olive lesson in both durations without attesting curriculum",()=>{
+test("La lezione sull’olio per la 2C funziona in entrambe le durate senza attestare il curricolo",()=>{
  const c=defaultDidacticConfig(topic);
  assert.equal(c.grade,"seconda");
  assert.equal(c.durationMinutes,55);
