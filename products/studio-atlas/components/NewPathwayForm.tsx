@@ -8,6 +8,7 @@ import { ExperienceGallery } from "./ExperienceGallery";
 import { EMPTY_STORY, EMPTY_WORLD, type ExperienceGrammar, type PathwayProject } from "../lib/model";
 import { AuthoringProfileField } from "./AuthoringProfileField";
 import { AuthoringCatalog } from "./AuthoringCatalog";
+import { OLIVE_TOPIC } from "../lib/olive-lesson";
 import { PENCIL_TOPIC } from "../lib/pencil-lesson";
 import type { AuthoringSelection } from "../lib/authoring-catalog";
 
@@ -61,6 +62,7 @@ export function NewPathwayForm({ startInComposition = false, lessonEntry = false
               placeholder="Per esempio: comprendere i sensori e i sistemi di automazione…" />
           </label>
           {lessonEntry && <button className="quiet-action" type="button" onClick={()=>{setIdea(PENCIL_TOPIC);setTitle(PENCIL_TOPIC);setAgeBand("lower-secondary");}}>Usa l’esempio della 1ª A · Matita e materiali</button>}
+          {lessonEntry && <button className="quiet-action" type="button" onClick={()=>{setIdea(OLIVE_TOPIC);setTitle("2C · "+OLIVE_TOPIC);setAgeBand("lower-secondary");}}>Usa l’esempio della 2C · Olio dell’Ufita</button>}
           <label><span>Per chi?</span>
             <select value={ageBand} onChange={e => setAgeBand(e.target.value as PathwayProject["ageBand"])}>
               <option value="later-primary">Primaria · ultimi anni</option>

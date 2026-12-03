@@ -9,6 +9,7 @@ import {
   listProjects,
   updateProject,
 } from "../lib/store";
+import {lessonsToResume} from "../lib/lesson-outcome";
 import type { PathwayProject } from "../lib/model";
 import { StudioPwa } from "./StudioPwa";
 import { AtelierWorkflow } from "./AtelierWorkflow";
@@ -25,12 +26,14 @@ export function StudioHome() {
   const [projects, setProjects] = useState<PathwayProject[]>([]);
 
   const [agricultureState,setAgricultureState] = useState<"idle"|"loading"|"error">("idle");
-  const refresh = () => setProjects(listProjects());
+  const [resumptions,setResumptions]=useState<ReturnType<typeof lessonsToResume<PathwayProject>>>([]);
+  const refresh = () => {const all=listProjects();setProjects(all);setResumptions(lessonsToResume(localStorage,all));};
 
   useEffect(() => {
     refresh();
     window.addEventListener("studio-atlas:projects", refresh);
-    return () => window.removeEventListener("studio-atlas:projects", refresh);
+    window.addEventListener("storage",refresh);
+    return () => {window.removeEventListener("studio-atlas:projects", refresh);window.removeEventListener("storage",refresh);};
   }, []);
 
   const active = projects.filter((p) => !p.archived);
@@ -49,6 +52,16 @@ export function StudioHome() {
         </div>
       </header>
 
+      {resumptions.length>0&&<section className="project-list" aria-labelledby="next-step-title">
+        <div className="section-heading"><h2 id="next-step-title">Da riprendere</h2></div>
+        <article className="project-row">
+          <div className="project-main"><strong>{resumptions[0].project.title}</strong><span>{resumptions[0].outcome.note}</span></div>
+          <Link className="primary-action" href={`/lezione/${resumptions[0].project.projectId}`}>Riprendi da qui</Link>
+        </article>
+        {resumptions.length>1&&<details><summary>Altre lezioni da riprendere</summary>{resumptions.slice(1).map(({project,outcome})=><article className="project-row" key={project.projectId}>
+          <div className="project-main"><strong>{project.title}</strong><span>{outcome.note}</span></div><Link className="secondary-action" href={`/lezione/${project.projectId}`}>Riprendi {project.title}</Link>
+        </article>)}</details>}
+      </section>}
       <section className="project-list" aria-labelledby="continue-title">
         <div className="section-heading">
           <h2 id="continue-title">Riprendi una lezione</h2>

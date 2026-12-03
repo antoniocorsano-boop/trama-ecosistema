@@ -9,7 +9,10 @@ import {readDidacticDraft} from "../lib/didactic-draft-local";
 import {lessonAvailability,projectLessonForLim,projectionView,projectionSearch,type LessonView} from "../lib/lesson-flow";
 import type {Draft} from "../lib/didactic-draft";
 import type {PathwayProject} from "../lib/model";
-import {readLessonMaterial} from "../lib/lesson-material";
+import {LessonOutcomeCard} from "./LessonOutcomeCard";
+import {readLessonOutcome,type LessonOutcome} from "../lib/lesson-outcome";
+import {OLIVE_DOP_SOURCE} from "../lib/olive-lesson";
+import {hasOliveMaterialSource,readLessonMaterial} from "../lib/lesson-material";
 import {LessonMaterialImage,LessonMaterialPicker} from "./LessonMaterialPicker";
 import {DidacticDraftPanel} from "./DidacticDraftPanel";
 import "./LessonWorkspace.css";
@@ -21,6 +24,7 @@ export function LessonWorkspace({id}:{id:string}) {
   const [project,setProject]=useState<PathwayProject|null>(null);
   const [draft,setDraft]=useState<Draft|null>(null);
   const [material,setMaterial]=useState<ReturnType<typeof readLessonMaterial>>(null);
+  const [outcome,setOutcome]=useState<LessonOutcome|null>(null);
   const [ready,setReady]=useState(false);
   const [readError,setReadError]=useState(false);
   const [view,setView]=useState<LessonView>("prepare");
@@ -37,6 +41,7 @@ export function LessonWorkspace({id}:{id:string}) {
       setDraft(saved);setReadError(false);
       setMaterial(latest&&saved?readLessonMaterial(localStorage,latest,saved):null);
     } catch { setDraft(null);setReadError(true);setMaterial(null); }
+    setOutcome(readLessonOutcome(localStorage,id));
     setReady(true);
   }
   useEffect(()=>{
@@ -113,6 +118,7 @@ export function LessonWorkspace({id}:{id:string}) {
       <button type="button" className="primary-action" onClick={()=>openView("lim")}>Prova sulla LIM</button>
     </nav>
     {navigationError&&<p role="alert">Non è stato possibile cambiare schermata.</p>}
+    {outcome?.status==="resume"&&<aside className="lesson-start" aria-label="Da riprendere"><strong>Da riprendere:</strong> {outcome.note}</aside>}
     {!hasLesson&&view==="guide"&&<section className="lesson-card" aria-label="Cosa manca">
       <h2>Cosa manca per aprire la guida</h2>
       <p role="status">{state==="stale"?"Il percorso è cambiato: ricomponi la bozza prima di usarla.":state==="invalid"?"La bozza locale non è leggibile. Nessuna sovrascrittura eseguita.":state==="missing-source"?"La bozza non contiene una fonte pertinente a questa classe e a questo argomento.":"Prepara e salva la sequenza didattica."}</p>
@@ -135,8 +141,10 @@ export function LessonWorkspace({id}:{id:string}) {
       <article className="lesson-start"><p className="eyebrow">Primi {draft.steps[0].minutes} minuti</p><h3>{draft.steps[0].title}</h3><p>{draft.steps[0].content}</p></article>
       {draft.steps.slice(1).map(s=><details key={s.id}><summary>{s.title} · {s.minutes} min</summary><p>{s.content}</p><p><strong>Consegna:</strong> {s.instruction}</p></details>)}
       <details><summary>Obiettivo e curricolo</summary><ul>{draft.outcomes.map(o=><li key={o.id}>{o.text}</li>)}</ul><p>Il collegamento a curricolo e UDA non è attestato.</p></details>
+      {hasOliveMaterialSource(draft)&&<details><summary>Ravece, DOP e fonti</summary><p>Studiare il frantoio permette di distinguere una tecnologia di separazione dalla trasformazione del pane. Ravece è la varietà; Irpinia – Colline dell’Ufita è il nome tutelato. Il 60% del disciplinare riguarda gli oliveti aziendali, non il contenuto della bottiglia.</p><a href={OLIVE_DOP_SOURCE}>Disciplinare pubblicato in Gazzetta Ufficiale</a></details>}
       <details><summary>Verifica</summary>{draft.assessmentItems.map(a=><p key={a.id}>{a.instruction} <strong>Criterio:</strong> {a.criterion}</p>)}</details>
     </section>}
+    {hasLesson&&<LessonOutcomeCard key={id} id={id} outcome={outcome} onSaved={setOutcome}/>}
   </main>;
 }
 

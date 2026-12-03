@@ -1,8 +1,8 @@
 "use client";
 import {useEffect,useId,useState} from "react";
 import {canonicalDraft,composeDidacticDraft,reviseSection,type Config,type Draft,type ResourceKind} from "../lib/didactic-draft";
-import {defaultDidacticConfig,MATERIAL_CHOICES,sourceForIdea} from "../lib/didactic-content-candidates";
-import {DURATION_CHOICES,SUPPORT_CHOICES} from "../lib/didactic-content-variants";
+import {defaultDidacticConfig,MATERIAL_CHOICES,sourceForIdea,lessonDurations} from "../lib/didactic-content-candidates";
+import {SUPPORT_CHOICES} from "../lib/didactic-content-variants";
 import {readDidacticDraft,saveDidacticDraft} from "../lib/didactic-draft-local";
 import {getProject} from "../lib/store";
 import type {PathwayProject} from "../lib/model";
@@ -36,7 +36,7 @@ export function DidacticDraftPanel({project,onGoToProduction,onSaved,lessonFlow=
   <div><strong>Disciplina:</strong> Tecnologia · Secondaria di primo grado</div>
   <details open={!lessonFlow}><summary>Classe, tempi e materiali</summary>
   <div><label htmlFor={uid+"-grade"}>Classe</label> <select id={uid+"-grade"} value={config.grade} onChange={e=>setConfig(c=>({...c,grade:e.target.value}))}><option value="prima">Prima</option><option value="seconda">Seconda</option><option value="terza">Terza</option></select></div>
-  <div><label htmlFor={uid+"-duration"}>Durata</label> <select id={uid+"-duration"} value={config.durationMinutes} onChange={e=>setConfig(c=>({...c,durationMinutes:Number(e.target.value)}))}>{(defaultDidacticConfig(project.idea).durationMinutes===25?[25]:DURATION_CHOICES).map(n=><option key={n} value={n}>{n} minuti</option>)}</select></div>
+  <div><label htmlFor={uid+"-duration"}>Durata</label> <select id={uid+"-duration"} value={config.durationMinutes} onChange={e=>setConfig(c=>({...c,durationMinutes:Number(e.target.value)}))}>{lessonDurations(project.idea).map(n=><option key={n} value={n}>{n} minuti</option>)}</select></div>
   <div><label htmlFor={uid+"-support"}>Supporti didattici</label> <select id={uid+"-support"} value={config.differentiationMode} onChange={e=>setConfig(c=>({...c,differentiationMode:e.target.value}))}>{SUPPORT_CHOICES.map(m=><option key={m.id} value={m.id}>{m.label}</option>)}</select></div>
   <p>Metodo: indagine guidata. Le consegne cambiano in base alla durata e ai supporti selezionati.</p>
   <fieldset><legend>Materiali da richiedere</legend>{MATERIAL_CHOICES.filter(k=>availableKinds.has(k.id)||config.requestedResourceKinds.includes(k.id)).map(k=><div key={k.id}><label><input type="checkbox" checked={config.requestedResourceKinds.includes(k.id)} onChange={e=>selectMaterial(k.id,e.target.checked)}/> {k.label}{!availableKinds.has(k.id)?" (non disponibile per questa fonte)":""}</label></div>)}{!availableKinds.size&&!config.requestedResourceKinds.length&&<p>Nessun materiale disponibile per questa fonte.</p>}</fieldset>

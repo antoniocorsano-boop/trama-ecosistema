@@ -3,9 +3,10 @@ import {useEffect,useRef,useState} from "react";
 import {EducationDiagramBank} from "./EducationDiagramBank";
 import {verifyEducationFile} from "../lib/education-diagram";
 import {
-  clearLessonMaterial,readLessonMaterial,saveLessonMaterial,LESSON_DIAGRAM_TITLE,
+  clearLessonMaterial,readLessonMaterial,saveLessonMaterial,hasOliveMaterialSource,lessonMaterialTitle,
   type DiagramSelection,type ProjectedLessonMaterial,
 } from "../lib/lesson-material";
+import {OLIVE_DIAGRAM,OLIVE_DIAGRAM_VIEW} from "../lib/olive-lesson";
 import type {Draft} from "../lib/didactic-draft";
 
 type ProjectRef={projectId:string;revision:number};
@@ -35,7 +36,7 @@ export function LessonMaterialPicker({project,draft,material,onChange}:{project:
 
   return <section className="lesson-card lesson-material" aria-labelledby="lesson-material-title">
     <h2 id="lesson-material-title">Materiale per la consegna</h2>
-    {savedStep?<p><strong>{LESSON_DIAGRAM_TITLE}</strong> · {savedStep.title} · Visibile nella prova LIM.</p>:<p>Scegli uno schema dal banco, senza uscire dalla lezione.</p>}
+    {savedStep&&material?<p><strong>{lessonMaterialTitle(material)}</strong> · {savedStep.title} · Visibile nella prova LIM.</p>:<p>Scegli uno schema senza uscire dalla lezione.</p>}
     <div className="lesson-buttons">
       <button ref={entry} className="secondary-action" type="button" aria-expanded={open} aria-controls="lesson-material-picker" onClick={()=>{setOpen(v=>!v);setNotice("");setError("");}}>{open?"Chiudi il banco":savedStep?"Sostituisci materiale":"Aggiungi un materiale"}</button>
       {savedStep&&!open&&<button className="quiet-action" type="button" onClick={remove}>Rimuovi materiale</button>}
@@ -47,7 +48,10 @@ export function LessonMaterialPicker({project,draft,material,onChange}:{project:
         {draft.steps.map(s=><option key={s.id} value={s.id}>{s.title}</option>)}
       </select></label>
       <p><strong>Consegna:</strong> {currentStep.instruction}</p>
-      <EducationDiagramBank onUse={pick}/>
+      {hasOliveMaterialSource(draft)?<section aria-label="Anteprima dello schema del frantoio">
+        <LessonMaterialImage material={OLIVE_DIAGRAM_VIEW}/>
+        <button className="primary-action" type="button" onClick={()=>pick(OLIVE_DIAGRAM)}>Aggiungi alla consegna</button>
+      </section>:<EducationDiagramBank onUse={pick}/>}
     </>}</div>
   </section>;
 }
