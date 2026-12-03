@@ -25,6 +25,7 @@ test("LIM projection is allowlisted and reveals feedback only on request",()=>{
  const last=projectLessonForLim(d,project,2);
  const revealed=projectLessonForLim(d,project,2,true);
  assert.equal(first?.illustration,"pencil");
+ assert.equal(first?.material,null);
  assert.equal(first?.instruction,d.steps[0].instruction);
  assert.ok(!JSON.stringify(first).includes("NOTA RISERVATA"));
  assert.ok(!JSON.stringify(last).includes(d.assessmentItems[0].feedback));

@@ -9,6 +9,8 @@ import {readDidacticDraft} from "../lib/didactic-draft-local";
 import {lessonAvailability,projectLessonForLim,projectionView,projectionSearch,type LessonView} from "../lib/lesson-flow";
 import type {Draft} from "../lib/didactic-draft";
 import type {PathwayProject} from "../lib/model";
+import {readLessonMaterial} from "../lib/lesson-material";
+import {LessonMaterialImage,LessonMaterialPicker} from "./LessonMaterialPicker";
 import {DidacticDraftPanel} from "./DidacticDraftPanel";
 import "./LessonWorkspace.css";
 
@@ -18,6 +20,7 @@ export function LessonWorkspace({id}:{id:string}) {
   const router=useRouter();
   const [project,setProject]=useState<PathwayProject|null>(null);
   const [draft,setDraft]=useState<Draft|null>(null);
+  const [material,setMaterial]=useState<ReturnType<typeof readLessonMaterial>>(null);
   const [ready,setReady]=useState(false);
   const [readError,setReadError]=useState(false);
   const [view,setView]=useState<LessonView>("prepare");
@@ -29,8 +32,11 @@ export function LessonWorkspace({id}:{id:string}) {
   function refresh(){
     const latest=getProject(id);
     setProject(latest);
-    try { setDraft(readDidacticDraft(localStorage,id));setReadError(false); }
-    catch { setDraft(null);setReadError(true); }
+    try {
+      const saved=readDidacticDraft(localStorage,id);
+      setDraft(saved);setReadError(false);
+      setMaterial(latest&&saved?readLessonMaterial(localStorage,latest,saved):null);
+    } catch { setDraft(null);setReadError(true);setMaterial(null); }
     setReady(true);
   }
   useEffect(()=>{
@@ -60,14 +66,17 @@ export function LessonWorkspace({id}:{id:string}) {
   const hasLesson=state==="ready";
   const config=defaultDidacticConfig(project.idea);
   const source=sourceForIdea(project.idea,config.durationMinutes,config.differentiationMode);
-  const lim=draft && view==="lim" ? projectLessonForLim(draft,project,step,reveal) : null;
+  const lim=draft && view==="lim" ? projectLessonForLim(draft,project,step,reveal,material) : null;
 
   if(view==="lim" && lim)return <main className="lesson-lim">
     <div className="lesson-lim-status"><span>Prova locale sulla LIM</span><button type="button" onClick={()=>openView("lim-end")}>Termina la prova</button></div>
     {navigationError&&<p role="alert">Non è stato possibile cambiare schermata. La prova resta aperta.</p>}
     <section className="lesson-lim-slide" aria-labelledby="slide-heading">
       <p className="eyebrow">{lim.illustration?titles[0]:lim.total===3?titles[lim.index]:"Attività"} · {lim.index+1} di {lim.total}</p>
-      <h1 id="slide-heading" ref={heading} tabIndex={-1}>{lim.instruction}</h1>
+      <div className={lim.material?"lesson-slide-with-material":undefined}>
+        <h1 id="slide-heading" ref={heading} tabIndex={-1}>{lim.instruction}</h1>
+        {lim.material&&<LessonMaterialImage key={lim.material.src+lim.material.sha256} material={lim.material}/>}
+      </div>
       {lim.illustration==="pencil"&&<PencilIllustration/>}
       {lim.feedback.length>0&&<div className="lesson-lim-answer" role="status"><h2>Una risposta possibile</h2>{lim.feedback.map((text,index)=><p key={index}>{text}</p>)}</div>}
       <nav className="lesson-buttons" aria-label="Comandi della prova">
@@ -118,7 +127,8 @@ export function LessonWorkspace({id}:{id:string}) {
           <Link className="quiet-action" href={workshop+"?modalita=COMPOSITION"}>Lavora su scene e immagini</Link>
         </div>
       </section>
-      <DidacticDraftPanel key={project.revision} project={project} lessonFlow onSaved={setDraft} onGoToProduction={()=>router.push(workshop+"?modalita=PRODUCTION")}/>
+      {hasLesson&&draft&&<LessonMaterialPicker key={project.revision} project={project} draft={draft} material={material} onChange={setMaterial}/>}
+      <DidacticDraftPanel key={project.revision} project={project} lessonFlow onSaved={()=>refresh()} onGoToProduction={()=>router.push(workshop+"?modalita=PRODUCTION")}/>
     </>}
     {view==="guide"&&hasLesson&&draft&&<section className="lesson-card lesson-guide" aria-labelledby="guide-title">
       <p className="eyebrow">Guida docente · Non va sulla LIM</p><h2 id="guide-title">Da dove parto?</h2>
