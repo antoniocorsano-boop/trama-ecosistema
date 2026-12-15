@@ -1,0 +1,26 @@
+/* Keep the intrinsic width of native controls from widening the delivery grid. */
+.disciplinary-delivery-shell .activity-form,
+.disciplinary-delivery-shell .activity-form fieldset {
+  min-width: 0;
+  max-width: 100%;
+  grid-template-columns: minmax(0, 1fr);
+}
+.disciplinary-delivery-shell .activity-form label,
+.disciplinary-delivery-shell .activity-form legend {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.disciplinary-delivery-shell .activity-form :is(input:not([type="checkbox"]), select, textarea) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.disciplinary-delivery-shell .activity-form textarea { resize: vertical; }
+.disciplinary-delivery-shell :is(button, figcaption, summary, p, li) {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
