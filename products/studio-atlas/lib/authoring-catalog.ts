@@ -61,7 +61,7 @@ type WorkMode = {
 } & ({ availability: "EDITOR"; stage: Stage } | { availability: "BLOCKED" });
 
 export const WORK_MODES = [
-  { id: "DOCUMENT", title: "Documento", description: "L’analisi di documenti disciplinari non è ancora integrata. Puoi importare un’attività in un formato supportato.", entry: "DOCUMENT", intent: "ANALYZE", product: "RESOURCE", availability: "BLOCKED" },
+  { id: "DOCUMENT", title: "Documento", description: "Conserva un PDF originale nel progetto e collega le consegne alle pagine. Analisi automatica non disponibile.", entry: "DOCUMENT", intent: "ANALYZE", product: "RESOURCE", availability: "EDITOR", stage: "Idea" },
   { id: "IDEA", title: "Idea", description: "Imposta l’idea e scegli gli strumenti del progetto.", entry: "IDEA", intent: "DESIGN", product: "EXPERIENCE", availability: "EDITOR", stage: "Idea" },
   { id: "CURRICOLO", title: "Curricolo", description: "L’acquisizione di obiettivi verificati da Arena non è ancora integrata.", entry: "CURRICOLO", intent: "DESIGN", product: "EXPERIENCE", availability: "BLOCKED" },
   { id: "PRODUCTION", title: "Produzione", description: "Apri i banchi diagrammi e simulatori o prepara i materiali di una bozza.", entry: "RESOURCE", intent: "PRODUCE", product: "RESOURCE", availability: "EDITOR", stage: "Produzione" },

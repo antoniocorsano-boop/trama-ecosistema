@@ -31,6 +31,7 @@ import { AGRICULTURE_PROJECT_ID, AGRICULTURE_GUIDE } from "../lib/canonical/agri
 
 import { clearWorkMode, findWorkMode, loadWorkMode, saveWorkMode, type WorkModeId } from "../lib/authoring-catalog";
 import { WorkModePicker } from "./WorkModePicker";
+import {DocumentSourcePanel} from "./DocumentSourcePanel";
 import { blockerAction, derivePreviewReadiness, initialStage, loadTeacherStage, parseStage,
   previewOpenMessage, saveTeacherStage, type PreviewAttempt, type TeacherStage } from "../lib/teacher-navigation";
 
@@ -82,7 +83,7 @@ export function PathwayWorkspace({ id }: { id: string }) {
     setStage(next);
     if (!project) return;
     try {
-      if (findWorkMode(mode)?.availability === "BLOCKED") {
+      if (mode === "DOCUMENT" || findWorkMode(mode)?.availability === "BLOCKED") {
         setMode(undefined);
         clearWorkMode(localStorage, project.projectId);
       }
@@ -277,11 +278,11 @@ export function PathwayWorkspace({ id }: { id: string }) {
         <WorkModePicker value={plan.workMode?.id} onChange={chooseMode} defaultLabel="Fasi del Percorso" />
       </section>
       {modeSaveError && <p role="status">Preferenza di lavoro non salvata su questo dispositivo.</p>}
-      {mode === "DOCUMENT" && <Link className="secondary-action" href="/attivita">Apri importazione attività</Link>}
+      {mode === "DOCUMENT" && <DocumentSourcePanel key={JSON.stringify([project.projectId,project.revision])} project={project}/>}
       {mode === "COMPOSITION" && <button className="quiet-action" onClick={() => goToStage("Scene")}>Apri le scene</button>}
       {mode === "REVIEW" && <button className="quiet-action" onClick={() => goToStage("Prova")}>Apri il banco anteprime</button>}
 
-      {plan.workMode?.availability !== "BLOCKED" && <div className="workspace-grid">
+      {mode !== "DOCUMENT" && plan.workMode?.availability !== "BLOCKED" && <div className="workspace-grid">
         <nav className="stage-rail" aria-label="Fasi del Percorso">
           {STAGES.map((item, index) => (
             <button

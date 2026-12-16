@@ -1,0 +1,10 @@
+.document-source-panel {display:grid;gap:12px;min-width:0;max-width:100%;margin:16px 0;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow-wrap:anywhere;}
+.document-source-panel fieldset,.document-source-panel article {display:grid;gap:10px;min-width:0;max-width:100%;grid-template-columns:minmax(0,1fr);margin:0;padding:12px;border:1px solid var(--line);border-radius:8px;}
+.document-source-panel label {display:grid;gap:5px;min-width:0;font-weight:600;}
+.document-source-panel :is(input:not([type=checkbox]),textarea) {width:100%;max-width:100%;min-width:0;padding:8px;border:1px solid var(--line);border-radius:6px;min-height:44px;background:var(--surface);color:var(--ink);}
+.document-source-panel .document-confirm {display:flex;align-items:flex-start;gap:8px;font-weight:400;}
+.document-source-panel .document-confirm input {flex:none;margin-top:4px;}
+.document-source-panel .document-actions {display:flex;flex-wrap:wrap;gap:8px;min-width:0;}
+.document-source-panel :is(a,button) {min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere;}
+.document-source-panel :focus-visible {outline:2px solid var(--accent);outline-offset:2px;}
+.document-source-panel :is(h2,h3,p) {margin:0;}

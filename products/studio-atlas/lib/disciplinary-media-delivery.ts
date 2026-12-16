@@ -9,6 +9,10 @@ const MAX=SCENE_IMAGE_MAX_BYTES,TOTAL=PROJECT_IMAGE_MAX_BYTES;
 function req(ok:unknown,message:string):asserts ok {if(!ok)throw Error(message);}
 const text=(v:unknown,n:number):v is string=>typeof v==='string'&&v.trim().length>0&&v.length<=n&&!/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(v);
 const hash=async (bytes:Uint8Array)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new Uint8Array(bytes))),v=>v.toString(16).padStart(2,'0')).join('');
+// One dimensional contract for authoring and final export; no change to the original limit.
+export function requireDisciplinaryVisualDimensions(a:{pixelWidth:number;pixelHeight:number}):void {
+  req(Number.isInteger(a.pixelWidth)&&Number.isInteger(a.pixelHeight)&&a.pixelWidth>0&&a.pixelHeight>0&&a.pixelWidth<=8192&&a.pixelHeight<=8192&&a.pixelWidth*a.pixelHeight<=12_000_000,'Dimensione dichiarata non ammessa');
+}
 // Full frame decoding is a separate, mandatory gate. No header-only fallback.
 // This adapter is local to the browser; it sends no image bytes over the network.
 type FullWebpDecoder=(bytes:Uint8Array<ArrayBuffer>)=>Promise<{pixelWidth:number;pixelHeight:number}>;
@@ -47,7 +51,7 @@ export async function makeIllustratedDelivery(input:IllustratedSource){
   req(Number.isInteger(a.stage)&&a.stage>=0&&a.stage<=n&&!seen.has(a.stage),'Posizione visuale non valida o duplicata');seen.add(a.stage);
   req(a.role==='narrative'||a.role==='technical','Ruolo visuale non valido');req(a.stage!==n||a.role==='narrative','Copertina: usare una illustrazione narrativa, non un grafico');
   req(text(a.alt,300)&&text(a.source,200),'Descrizione o provenienza assente');
-  req(Number.isInteger(a.pixelWidth)&&Number.isInteger(a.pixelHeight)&&a.pixelWidth>0&&a.pixelHeight>0&&a.pixelWidth<=8192&&a.pixelHeight<=8192&&a.pixelWidth*a.pixelHeight<=12_000_000,'Dimensione dichiarata non ammessa');
+  requireDisciplinaryVisualDimensions(a);
   req(typeof a.base64==='string'&&a.base64.length<=4*Math.ceil(MAX/3)&&a.base64.length%4===0&&/^[A-Za-z0-9+/]+={0,2}$/.test(a.base64),'Formato WebP non ammesso');
   const binary=atob(a.base64);
   req(btoa(binary)===a.base64,'Codifica WebP non canonica');

@@ -52,7 +52,7 @@ test("M1/M2: work mode persists apart from the project and does not change gates
   assert.equal(loadWorkMode(storage, "p2"), undefined);
   assert.equal(loadWorkMode(storage, "p1"), "REVIEW");
   assert.equal(values.get("studio-atlas.projects.v0.1"), '{"revision":4,"digest":"original"}');
-  assert.equal(deriveAuthoringPlan(base, "DOCUMENT").workMode?.availability, "BLOCKED");
+  assert.equal(deriveAuthoringPlan(base, "DOCUMENT").workMode?.availability, "EDITOR");
   assert.equal(deriveAuthoringPlan(base, "CURRICOLO").workMode?.availability, "BLOCKED");
   const production = deriveAuthoringPlan(base, "PRODUCTION").workMode;
   assert.equal(production?.availability, "EDITOR");

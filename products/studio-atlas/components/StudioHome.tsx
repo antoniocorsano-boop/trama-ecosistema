@@ -99,10 +99,10 @@ export function StudioHome() {
       <AtelierWorkflow />
 
       <WorkModePicker value={mode} onChange={setMode} />
-      {mode === "DOCUMENT" && <Link className="secondary-action" href="/attivita">Apri importazione attività</Link>}
+      {mode === "DOCUMENT" && <div className="studio-home-actions"><Link className="secondary-action" href="/nuovo?modalita=DOCUMENT">Crea un progetto da documento</Link><p>Oppure seleziona un progetto esistente nell’Officina avanzata. L’analisi automatica non è disponibile.</p></div>}
       {mode === "IDEA" && <Link className="secondary-action" href="/nuovo">Parti da una nuova idea</Link>}
       {mode === "PRODUCTION" && <><EducationDiagramBank /><SimulationLabBank /></>}
-      {mode === "COMPOSITION" && <Link className="secondary-action" href="/nuovo?modalita=COMPOSITION">Componi una nuova bozza</Link>}
+      {mode === "COMPOSITION" && <div className="studio-home-actions"><Link className="secondary-action" href="/nuovo?modalita=COMPOSITION">Componi una nuova bozza</Link><Link className="secondary-action" href="/attivita/consegna">Componi un percorso disciplinare per Atlas Studenti</Link></div>}
       {(mode === "COMPOSITION" || mode === "REVIEW") && active.length > 0 && <p>Seleziona un progetto nella sezione Riprendi una lezione.</p>}
       {mode === "REVIEW" && active.length === 0 && <p>Serve un progetto salvato per aprire la revisione.</p>}
 

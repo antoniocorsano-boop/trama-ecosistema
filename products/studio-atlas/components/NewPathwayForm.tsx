@@ -12,7 +12,7 @@ import { OLIVE_TOPIC } from "../lib/olive-lesson";
 import { PENCIL_TOPIC } from "../lib/pencil-lesson";
 import type { AuthoringSelection } from "../lib/authoring-catalog";
 
-export function NewPathwayForm({ startInComposition = false, lessonEntry = false }: { startInComposition?: boolean; lessonEntry?: boolean }) {
+export function NewPathwayForm({ startInComposition = false, startInDocument = false, lessonEntry = false }: { startInComposition?: boolean; startInDocument?: boolean; lessonEntry?: boolean }) {
   const router = useRouter();
   const [title, setTitle] = useState("");
   const [idea, setIdea] = useState("");
@@ -29,7 +29,7 @@ export function NewPathwayForm({ startInComposition = false, lessonEntry = false
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!idea.trim() || savingRef.current) return;
-    if (stage === "idea" && !startInComposition && !lessonEntry) {
+    if (stage === "idea" && !startInComposition && !startInDocument && !lessonEntry) {
       setStage("forms");
       return;
     }
@@ -39,7 +39,7 @@ export function NewPathwayForm({ startInComposition = false, lessonEntry = false
     try {
       const project = createProject({ title: title.trim() || (lessonEntry ? idea.trim().slice(0,120) : "Nuovo percorso"), idea, ageBand,
         experience: { grammar, rationale: "" }, authoringComplexity: complexity, authoringSelection:selection });
-      router.push(lessonEntry ? `/lezione/${project.projectId}` : `/percorso/${project.projectId}${startInComposition ? "?modalita=COMPOSITION" : ""}`);
+      router.push(lessonEntry ? `/lezione/${project.projectId}` : `/percorso/${project.projectId}${startInDocument ? "?modalita=DOCUMENT" : startInComposition ? "?modalita=COMPOSITION" : ""}`);
     } catch {
       savingRef.current = false;
       setSaving(false);
@@ -51,13 +51,13 @@ export function NewPathwayForm({ startInComposition = false, lessonEntry = false
     <main className={`studio-shell studio-intent ${stage==="idea"?"narrow":"illustrated-intent"}`}>
       <nav className="back-nav"><Link href="/">← Studio Atlas</Link></nav>
       <header className="form-heading">
-        <p className="eyebrow">{lessonEntry ? "Nuova lezione" : startInComposition ? "Composizione" : `Nuovo percorso · ${stage === "idea" ? "1 di 2" : "2 di 2"}`}</p>
-        <h1>{lessonEntry ? "Da quale argomento parti?" : stage === "idea" ? "Che cosa vuoi far scoprire?" : "Come vuoi sviluppare l’argomento?"}</h1>
+        <p className="eyebrow">{lessonEntry ? "Nuova lezione" : startInDocument ? "Documento" : startInComposition ? "Composizione" : `Nuovo percorso · ${stage === "idea" ? "1 di 2" : "2 di 2"}`}</p>
+        <h1>{startInDocument ? "Quale documento vuoi studiare?" : lessonEntry ? "Da quale argomento parti?" : stage === "idea" ? "Che cosa vuoi far scoprire?" : "Come vuoi sviluppare l’argomento?"}</h1>
         <p>{lessonEntry ? "Dai un nome al lavoro. Potrai prepararlo anche senza scegliere prima una modalità." : stage === "idea" ? "Descrivi ciò che gli studenti dovrebbero comprendere o sperimentare." : "Scegli una forma di progettazione. Potrai cambiarla nell’officina."}</p>
       </header>
       <form className="seed-form" onSubmit={submit}>
         {stage === "idea" ? <>
-          <label><span>{lessonEntry ? "Argomento" : "L’idea"}</span>
+          <label><span>{startInDocument || lessonEntry ? "Argomento" : "L’idea"}</span>
             <textarea value={idea} onChange={e => setIdea(e.target.value)} rows={4} required
               placeholder="Per esempio: comprendere i sensori e i sistemi di automazione…" />
           </label>
@@ -74,9 +74,9 @@ export function NewPathwayForm({ startInComposition = false, lessonEntry = false
             <input value={title} onChange={e => setTitle(e.target.value)} placeholder="Es. Museo Zero" />
           </label>
           <button className="primary-action" type="submit" disabled={!idea.trim() || saving}>
-            {lessonEntry ? (saving ? "Salvataggio…" : "Crea lezione") : startInComposition ? (saving ? "Salvataggio…" : "Apri il banco Composizione") : "Esplora le possibilità"}
+            {lessonEntry ? (saving ? "Salvataggio…" : "Crea lezione") : startInDocument ? (saving ? "Salvataggio…" : "Apri le fonti del progetto") : startInComposition ? (saving ? "Salvataggio…" : "Apri il banco Composizione") : "Esplora le possibilità"}
           </button>
-          {(startInComposition || lessonEntry) && error && <p role="alert">Non è stato possibile salvare la bozza su questo dispositivo. Riprova.</p>}
+          {(startInComposition || startInDocument || lessonEntry) && error && <p role="alert">Non è stato possibile salvare la bozza su questo dispositivo. Riprova.</p>}
         </> : <>
           <p className="intent-summary">{idea}</p>
           <ExperienceGallery idea={idea} grammar={grammar} onChange={setGrammar} />
