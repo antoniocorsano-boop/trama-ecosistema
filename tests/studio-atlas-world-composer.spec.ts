@@ -12,9 +12,29 @@ async function openMuseo(page: import("@playwright/test").Page) {
   await expect(page).toHaveURL(new RegExp(`/percorso/${MUSEO}$`));
 }
 
+const phaseRail = (page: import("@playwright/test").Page) =>
+  page.getByRole("navigation", { name: "Fasi del Percorso" });
+const phasePicker = (page: import("@playwright/test").Page) =>
+  page.getByRole("combobox", { name: "Vai a una fase" });
+
+async function choosePhase(page: import("@playwright/test").Page, phase: string) {
+  // Assert the control for this viewport; don't fall back to a hidden button.
+  const compact = await page.evaluate(() => window.matchMedia("(max-width: 360px)").matches);
+  if (compact) {
+    await expect(phaseRail(page)).toBeHidden();
+    await expect(phasePicker(page)).toBeVisible();
+    await phasePicker(page).selectOption(phase);
+  } else {
+    await expect(phaseRail(page)).toBeVisible();
+    const button = phaseRail(page).getByRole("button", { name: phase });
+    await button.click();
+    await expect(button).toHaveAttribute("aria-current", "step");
+  }
+  await expect(phasePicker(page)).toHaveValue(phase);
+}
+
 async function openSceneComparison(page: import("@playwright/test").Page) {
-  await page.getByRole("navigation", { name: "Fasi del Percorso" })
-    .getByRole("button", { name: "Scene" }).click();
+  await choosePhase(page, "Scene");
   await expect(page.getByRole("heading", { name: "Tavola della scena" })).toBeVisible();
   await page.locator(".world-composer-selector select").selectOption(SCENE);
   const panel = page.locator(".world-composer-panel").filter({
@@ -124,8 +144,7 @@ for (const width of [320, 390]) {
     const page = await context.newPage();
     await openMuseo(page);
     for (const stage of ["Mondo", "Scene"]) {
-      await page.getByRole("navigation", { name: "Fasi del Percorso" })
-        .getByRole("button", { name: stage }).click();
+      await choosePhase(page, stage);
       await expect(page.getByRole("heading", {
         name: stage === "Mondo" ? "Il mondo, a partire dalle scene" : "Tavola della scena",
       })).toBeVisible();
@@ -135,6 +154,9 @@ for (const width of [320, 390]) {
       }));
       expect(measures.scrollWidth, `overflow in ${stage} at ${width}px`).toBeLessThanOrEqual(measures.viewport + 1);
     }
+    await page.reload();
+    await expect(phasePicker(page)).toHaveValue("Scene");
+    await expect(page.getByRole("heading", { name: "Tavola della scena" })).toBeVisible();
     await context.close();
   });
 }
@@ -503,7 +525,9 @@ test("UX-DESIGN-02: illustrated teacher workflow opens real editors, same assets
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
   await board.screenshot({path:testInfo.outputPath("studio-atelier-artistic-mobile.png")});
   await board.getByRole("button",{name:"Vai alla prova dell’esperienza",exact:true}).click();
-  await expect(nav.getByRole("button",{name:"Prova"})).toHaveClass(/active/);
+  await expect(nav).toBeHidden();
+  await expect(phasePicker(page)).toBeVisible();
+  await expect(phasePicker(page)).toHaveValue("Prova");
   expect(await page.evaluate(()=>localStorage.getItem("studio-atlas.projects.v0.1"))).toBe(before);
 });
 
@@ -542,7 +566,7 @@ test("DESIGN-03: six illustrated experience cards, same choice persisted and edi
   await board.getByRole("button",{name:"Modifica il tipo di esperienza"}).click();
   await expect(gallery.getByRole("button",{name:/Laboratorio e simulazione/})).toHaveAttribute("aria-pressed","true");
   await gallery.getByRole("button",{name:/Narrazione visuale/}).click();
-  await page.getByRole("navigation",{name:"Fasi del Percorso"}).getByRole("button",{name:"Idea"}).click();
+  await choosePhase(page, "Idea");
   await expect(board.locator(".atelier-chosen-type")).toContainText("Narrazione visuale");
   await page.reload();
   await expect(board.locator(".atelier-chosen-type")).toContainText("Narrazione visuale");

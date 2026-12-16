@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="510" viewBox="0 0 720 510">
+ <title>Dentro il frantoio: rompere, riunire, separare</title>
+ <rect width="720" height="510" rx="26" fill="#f3f5e5"/>
+ <g font-family="system-ui,sans-serif" fill="#173e2c">
+  <text x="34" y="52" font-weight="750" font-size="35">Dentro il frantoio</text>
+  <g font-size="31" font-weight="700">
+   <rect x="34" y="81" width="652" height="107" rx="16" fill="#dbe7be"/>
+   <text x="62" y="126">1 · Frangitura</text><text x="62" y="159" font-size="23" font-weight="500">Olive → pasta di oliva</text>
+   <rect x="34" y="207" width="652" height="107" rx="16" fill="#e9dfad"/>
+   <text x="62" y="252">2 · Gramolatura</text><text x="62" y="285" font-size="23" font-weight="500">Le piccole gocce d’olio si uniscono</text>
+   <rect x="34" y="333" width="652" height="107" rx="16" fill="#cfe7dd"/>
+   <text x="62" y="378">3 · Estrazione</text><text x="62" y="411" font-size="23" font-weight="500">L’olio viene separato dalle altre frazioni</text>
+  </g>
+  <text x="34" y="476" font-size="18">Tecnologia · 2C · Irpinia, Colline dell’Ufita</text>
+ </g>
+ <path d="M653 172v49m-9-9 9 9 9-9m-9 86v49m-9-9 9 9 9-9" fill="none" stroke="#173e2c" stroke-width="4" stroke-linecap="round"/>
+</svg>

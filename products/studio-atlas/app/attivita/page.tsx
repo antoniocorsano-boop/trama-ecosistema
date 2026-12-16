@@ -123,6 +123,7 @@ export default function AttivitaPage() {
         <div>
           <p className="eyebrow">Biblioteca di Studio Atlas</p>
           <h1>Attività da utilizzare e sviluppare.</h1>
+          <Link href="/attivita/consegna">Prepara una consegna editoriale di laboratorio</Link>
         </div>
       </header>
 

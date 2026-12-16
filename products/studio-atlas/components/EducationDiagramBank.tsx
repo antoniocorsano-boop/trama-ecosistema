@@ -3,12 +3,14 @@ import {useEffect,useRef,useState} from "react";
 import {EducationDiagramEditor} from "./EducationDiagramEditor";
 import {DIAGRAM_ROOT,DIAGRAM_STEM,DIAGRAM_VARIANTS,educationFiles,parseEducationReceipt,verifyEducationFile,type DiagramVariant} from "../lib/education-diagram";
 
+import {LESSON_DIAGRAM_ALT,type DiagramSelection} from "../lib/lesson-material";
 import type {DiagramSeed} from "../lib/didactic-production";
 
-export function EducationDiagramBank({didacticSeed,getDidacticSeed}:{didacticSeed?:DiagramSeed;getDidacticSeed?:()=>DiagramSeed|undefined}={}) {
+export function EducationDiagramBank({didacticSeed,getDidacticSeed,onUse}:{didacticSeed?:DiagramSeed;getDidacticSeed?:()=>DiagramSeed|undefined;onUse?:(selection:DiagramSelection)=>void}={}) {
   const [state,setState]=useState<"closed"|"checking"|"ready"|"error">("closed");
   const [variant,setVariant]=useState<DiagramVariant>("mobile-vertical");
   const [links,setLinks]=useState<Record<string,string>>({});
+  const [hashes,setHashes]=useState<Partial<Record<DiagramVariant,string>>>({});
   const request=useRef<AbortController|null>(null);
   const urls=useRef<string[]>([]);
   useEffect(()=>()=>{request.current?.abort();urls.current.forEach(url=>URL.revokeObjectURL(url));urls.current=[];},[]);
@@ -38,6 +40,7 @@ export function EducationDiagramBank({didacticSeed,getDidacticSeed}:{didacticSee
         const url=URL.createObjectURL(new Blob([file.bytes],{type}));
         urls.current.push(url);next[file.name]=url;
       }
+      setHashes(Object.fromEntries(receipt.outputs.map(o=>[o.variant,o.svgSha256])));
       setLinks(next);setState("ready");
     }catch{
       urls.current.forEach(url=>URL.revokeObjectURL(url));urls.current=[];
@@ -46,9 +49,9 @@ export function EducationDiagramBank({didacticSeed,getDidacticSeed}:{didacticSee
   }
   const stem=DIAGRAM_STEM+"-"+variant;
   return <section className="visual-factory-step" aria-label="Banco diagrammi">
-    <p className="eyebrow">Visual Factory · diagrammi statici</p>
+    {!onUse&&<p className="eyebrow">Visual Factory · diagrammi statici</p>}
     <h2>Diagrammi e infografiche</h2>
-    <p>Apri il materiale campione «Dal campo alla tavola», prodotto dal generatore qualificato di Studio Atlas. È un esempio didattico indipendente dal percorso aperto: nessuna associazione o approvazione automatica.</p>
+    <p>{onUse?"Questo è un diagramma campione di Tecnologia. Guarda l’anteprima e aggiungilo solo se è utile per la consegna.":<>Apri il materiale campione «Dal campo alla tavola», prodotto dal generatore qualificato di Studio Atlas. È un esempio didattico indipendente dal percorso aperto: nessuna associazione o approvazione automatica.</>}</p>
     <p>Da revisionare dal docente. Nessuna pubblicazione agli studenti.</p>
     {state!=="ready" && <button type="button" className="secondary-action" disabled={state==="checking"} onClick={()=>void open()}>{state==="checking"?"Verifica del pacchetto…":"Apri materiale didattico"}</button>}
     {state==="error" && <p role="alert">Pacchetto non disponibile o non integro. Riprepara Studio Atlas con il generatore esistente.</p>}
@@ -59,10 +62,11 @@ export function EducationDiagramBank({didacticSeed,getDidacticSeed}:{didacticSee
         <option value="desktop-lim-horizontal">Desktop e LIM · orizzontale</option>
       </select></label>
       <figure style={{margin:"1rem 0"}}>
-        <img src={links[stem+".svg"]} alt="Dal campo alla tavola: coltivazione, raccolta, distribuzione e consumo." style={{display:"block",width:"100%",maxWidth:variant==="mobile-vertical"?360:1280,height:"auto",margin:"auto"}} />
+        <img src={links[stem+".svg"]} alt={LESSON_DIAGRAM_ALT} style={{display:"block",width:"100%",maxWidth:variant==="mobile-vertical"?360:1280,height:"auto",margin:"auto"}} />
         <figcaption>Filiera orticola locale, esempio semplificato.</figcaption>
       </figure>
       <p>Sequenza testuale: Coltivazione (acqua, suolo, energia); Raccolta (ortaggi maturi); Distribuzione (vendita locale); Consumo (acquisto e uso).</p>
+      {onUse ? <button className="primary-action" type="button" onClick={()=>{const sha256=hashes[variant];if(sha256)onUse({variant,sha256});}}>Aggiungi alla consegna</button> : <>
       <ul>
         <li><a href={links[stem+".html"]} download={stem+".html"}>Scarica HTML della composizione</a></li>
         <li><a href={links[stem+".svg"]} download={stem+".svg"}>Scarica SVG della composizione</a></li>
@@ -70,8 +74,8 @@ export function EducationDiagramBank({didacticSeed,getDidacticSeed}:{didacticSee
         <li><a href={links["guida-docente.md"]} download={"guida-docente.md"}>Scarica guida docente</a></li>
         <li><a href={links["education-receipt.json"]} download={"education-receipt.json"}>Scarica ricevuta di produzione</a></li>
       </ul>
-      <small>Il campione viene preparato con l’applicazione.</small>
+      <small>Il campione viene preparato con l’applicazione.</small></>}
     </>}
-    <EducationDiagramEditor didacticSeed={didacticSeed} getDidacticSeed={getDidacticSeed}/>
+    {!onUse&&<EducationDiagramEditor didacticSeed={didacticSeed} getDidacticSeed={getDidacticSeed}/>}
   </section>;
 }

@@ -1,0 +1,18 @@
+{
+  "id": "/",
+  "name": "Studio Atlas — Beta 1",
+  "short_name": "Studio Atlas",
+  "description": "Officina di progettazione educativo-didattica",
+  "lang": "it",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f4f0e7",
+  "theme_color": "#244f45",
+  "categories": ["education", "productivity"],
+  "icons": [
+    {"src":"/pwa/icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
+    {"src":"/pwa/icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"},
+    {"src":"/pwa/icon-maskable-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}
+  ]
+}
